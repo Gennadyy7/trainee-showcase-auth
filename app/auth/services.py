@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Optional
 
 from fastapi import BackgroundTasks, HTTPException
+from pydantic import EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_400_BAD_REQUEST
@@ -88,7 +89,9 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Opti
     return None
 
 
-async def initiate_password_reset(email: str, db: AsyncSession, background_tasks: BackgroundTasks):
+async def initiate_password_reset(
+    email: EmailStr, db: AsyncSession, background_tasks: BackgroundTasks
+):
     """Initiate a password reset process by generating a token and sending a reset email."""
     user = await db.execute(select(User).where(User.email == email))
     user = user.scalars().first()

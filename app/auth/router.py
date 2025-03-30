@@ -3,10 +3,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
 
 from app.auth import schemas
-from app.auth.schemas import UserLogin
+from app.auth.schemas import (
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    TokenRefreshRequest,
+    UserLogin,
+)
 from app.auth.services import (
     authenticate_user,
+    initiate_password_reset,
     register_user,
+    reset_password,
     verify_user_email,
 )
 from app.core.database import get_db
@@ -49,10 +56,10 @@ async def login(
 
 
 @router.post("/refresh")
-async def refresh_token(refresh_token: str):
+async def refresh_token(data: TokenRefreshRequest):
     """Generate a new access token using a valid refresh token."""
     try:
-        payload = decode_token(refresh_token)
+        payload = decode_token(data.refresh_token)
         if payload["token_type"] != "refresh":
             raise HTTPException(400, "Invalid token type")
         user_id = payload["sub"]
@@ -62,3 +69,20 @@ async def refresh_token(refresh_token: str):
         }
     except Exception as exc:
         raise HTTPException(401, "Invalid refresh token") from exc
+
+
+@router.post("/reset-password")
+async def request_password_reset(
+    data: PasswordResetRequest,
+    db: AsyncSession = Depends(get_db),
+    background_tasks: BackgroundTasks = BackgroundTasks(),
+):
+    """Initiate password reset by sending a reset link to the user's email."""
+    await initiate_password_reset(data.email, db, background_tasks)
+    return {"message": "Reset instructions sent"}
+
+
+@router.post("/reset-password/confirm")
+async def confirm_password_reset(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
+    """Reset user's password using a valid reset token."""
+    return await reset_password(data.token, data.new_password, db)

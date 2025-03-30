@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from fastapi_pagination import Page, paginate
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -7,14 +7,16 @@ from app.auth.models import User
 from app.auth.schemas import UserResponse, UserUpdate
 from app.core.database import get_db
 from app.core.security import get_current_user, get_password_hash
+from app.users.dependencies import SortQueryParams
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
 
 @router.get("/", response_model=Page[UserResponse])
 async def get_users(
+    _: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    sort: str = Query("created_at:desc"),
+    params: SortQueryParams = Depends(),
     username: str | None = None,
     is_active: bool | None = None,
 ):
@@ -26,7 +28,7 @@ async def get_users(
     if is_active is not None:
         query = query.where(User.is_active == is_active)
 
-    sort_field, sort_order = sort.split(":")
+    sort_field, sort_order = params.sort.split(":")
     order_by = getattr(User, sort_field)
     if sort_order == "asc":
         query = query.order_by(order_by.asc())
