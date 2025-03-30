@@ -1,0 +1,126 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Optional
+
+from fastapi import BackgroundTasks, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.status import HTTP_400_BAD_REQUEST
+
+from app.auth.models import EmailConfirmationToken, PasswordResetToken, User
+from app.auth.schemas import UserCreate
+from app.core.aws_ses import send_password_reset_email, send_verification_email
+from app.core.config import settings
+from app.core.security import get_password_hash, verify_password
+
+
+async def register_user(
+    db: AsyncSession, user_data: UserCreate, background_tasks: BackgroundTasks
+) -> User:
+    """Register a new user, create an email confirmation token, and send a verification email."""
+    result = await db.execute(select(User).where(User.email == user_data.email))
+    existing_user = result.scalars().first()
+    if existing_user:
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Email уже зарегистрирован")
+
+    hashed_password = get_password_hash(user_data.password)
+
+    user = User(
+        email=user_data.email,
+        username=user_data.username,
+        password_hash=hashed_password,
+        is_active=False,
+    )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    token = str(uuid.uuid4())
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.EMAIL_TOKEN_EXPIRE_HOURS)
+
+    confirmation_token = EmailConfirmationToken(
+        user_id=user.id, token=token, expires_at=expires_at
+    )
+    db.add(confirmation_token)
+    await db.commit()
+
+    verification_link = f"{settings.AUTH_SERVICE_URL}/auth/verify/{token}"
+    background_tasks.add_task(send_verification_email, user.email, verification_link)
+
+    return user
+
+
+async def verify_user_email(db: AsyncSession, token: str) -> User:
+    """Verify a user's email using the provided token and activate the user account."""
+    result = await db.execute(
+        select(EmailConfirmationToken).where(EmailConfirmationToken.token == token)
+    )
+    confirmation_token = result.scalars().first()
+
+    if not confirmation_token:
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Неверный токен")
+
+    if confirmation_token.expires_at < datetime.now(UTC):
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Срок действия токена истек")
+
+    user = await db.get(User, confirmation_token.user_id)
+    if not user:
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Пользователь не найден")
+
+    user.is_active = True
+    user.confirmed_at = datetime.now(UTC)
+
+    await db.delete(confirmation_token)
+    await db.commit()
+
+    return user
+
+
+async def authenticate_user(db: AsyncSession, email: str, password: str) -> Optional[User]:
+    """Authenticate a user by email and password, returning the user if valid."""
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalars().first()
+
+    if user and verify_password(password, user.password_hash) and user.is_active:
+        user.last_login = datetime.now(UTC)
+        await db.commit()
+        return user
+    return None
+
+
+async def initiate_password_reset(email: str, db: AsyncSession, background_tasks: BackgroundTasks):
+    """Initiate a password reset process by generating a token and sending a reset email."""
+    user = await db.execute(select(User).where(User.email == email))
+    user = user.scalars().first()
+    if user:
+        token = str(uuid.uuid4())
+        expires_at = datetime.now(UTC) + timedelta(hours=24)
+
+        reset_token = PasswordResetToken(user_id=user.id, token=token, expires_at=expires_at)
+        db.add(reset_token)
+        await db.commit()
+
+        reset_link = f"{settings.AUTH_SERVICE_URL}/auth/reset-password/confirm?token={token}"
+        background_tasks.add_task(send_password_reset_email, user.email, reset_link)
+
+
+async def reset_password(token: str, new_password: str, db: AsyncSession) -> User:
+    """Reset a user's password using a valid password reset token."""
+    result = await db.execute(select(PasswordResetToken).where(PasswordResetToken.token == token))
+    reset_token = result.scalars().first()
+
+    if not reset_token:
+        raise HTTPException(400, "Invalid token")
+
+    if reset_token.expires_at < datetime.now(UTC):
+        raise HTTPException(400, "Token expired")
+
+    user = await db.get(User, reset_token.user_id)
+    if not user:
+        raise HTTPException(400, "User not found")
+
+    user.password_hash = get_password_hash(new_password)
+    await db.delete(reset_token)
+    await db.commit()
+
+    return user

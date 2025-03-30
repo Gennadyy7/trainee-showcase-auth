@@ -1,0 +1,70 @@
+from fastapi import APIRouter, Depends, Query
+from fastapi_pagination import Page, paginate
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth.models import User
+from app.auth.schemas import UserResponse, UserUpdate
+from app.core.database import get_db
+from app.core.security import get_current_user, get_password_hash
+
+router = APIRouter(prefix="/users", tags=["Users"])
+
+
+@router.get("/", response_model=Page[UserResponse])
+async def get_users(
+    db: AsyncSession = Depends(get_db),
+    sort: str = Query("created_at:desc"),
+    username: str | None = None,
+    is_active: bool | None = None,
+):
+    """Retrieve a paginated list of users with optional filtering and sorting."""
+    query = select(User)
+
+    if username:
+        query = query.where(User.username.ilike(f"%{username}%"))
+    if is_active is not None:
+        query = query.where(User.is_active == is_active)
+
+    sort_field, sort_order = sort.split(":")
+    order_by = getattr(User, sort_field)
+    if sort_order == "asc":
+        query = query.order_by(order_by.asc())
+    else:
+        query = query.order_by(order_by.desc())
+
+    result = await db.execute(query)
+    return paginate(result.scalars().all())
+
+
+@router.get("/me", response_model=UserResponse)
+async def get_me(current_user: User = Depends(get_current_user)):
+    """Retrieve the currently authenticated user's details."""
+    return current_user
+
+
+@router.put("/me", response_model=UserResponse)
+async def update_me(
+    update_data: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Update the currently authenticated user's details, such as password or username."""
+    if update_data.password:
+        current_user.password_hash = get_password_hash(update_data.password)
+    if update_data.username:
+        current_user.username = update_data.username
+    await db.commit()
+    await db.refresh(current_user)
+    return current_user
+
+
+@router.delete("/me")
+async def delete_me(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete the currently authenticated user's account."""
+    await db.delete(current_user)
+    await db.commit()
+    return {"message": "User deleted"}

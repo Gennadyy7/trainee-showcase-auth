@@ -1,0 +1,48 @@
+from datetime import datetime
+from typing import Annotated, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, EmailStr, StringConstraints
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    username: Annotated[str, StringConstraints(min_length=3, max_length=150)]
+    password: Annotated[str, StringConstraints(min_length=8)]
+
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+
+class UserResponse(BaseModel):
+    id: UUID
+    email: EmailStr
+    username: str
+    created_at: datetime
+    is_active: bool
+    is_superuser: bool
+
+    class Config:
+        from_attributes = True
+
+
+class UserUpdate(BaseModel):
+    username: Optional[str] = None
+    password: Optional[str] = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str
+
+
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: Annotated[str, StringConstraints(min_length=8)]

@@ -12,7 +12,7 @@ class EmailConfirmationToken(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey(User.id), nullable=False)
     token = Column(String(255), unique=True, nullable=False)
-    expires_at = Column(TIMESTAMP, nullable=False)
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
 
 
 class PasswordResetToken(Base):
@@ -21,7 +21,7 @@ class PasswordResetToken(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey(User.id), nullable=False)
     token = Column(String(255), unique=True, nullable=False)
-    expires_at = Column(TIMESTAMP, nullable=False)
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
 
 
 class RefreshToken(Base):
@@ -30,4 +30,4 @@ class RefreshToken(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey(User.id), nullable=False)
     token = Column(String(255), unique=True, nullable=False)
-    expires_at = Column(TIMESTAMP, nullable=False)
+    expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
