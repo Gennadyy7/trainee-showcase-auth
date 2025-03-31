@@ -1,4 +1,5 @@
 from datetime import datetime
+from enum import Enum
 from typing import Annotated, Optional
 from uuid import UUID
 
@@ -50,3 +51,12 @@ class PasswordResetConfirm(BaseModel):
 
 class TokenRefreshRequest(BaseModel):
     refresh_token: str
+
+
+class ValidRoles(str, Enum):
+    SUPERUSER = "is_superuser"
+    ACTIVE = "is_active"
+
+
+class RolePermissionRequest(BaseModel):
+    role: ValidRoles

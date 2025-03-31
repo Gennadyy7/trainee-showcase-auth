@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
-from app.auth.schemas import UserResponse, UserUpdate
+from app.auth.schemas import RolePermissionRequest, UserResponse, UserUpdate
 from app.core.database import get_db
 from app.core.security import get_current_user, get_password_hash
 from app.users.dependencies import SortQueryParams
@@ -73,3 +73,19 @@ async def delete_me(
     await db.delete(current_user)
     await db.commit()
     return {"message": "User deleted"}
+
+
+@router.post("/check-role-permission")
+async def check_user_role(
+    data: RolePermissionRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Check if the user has permission as superuser or active."""
+    match data.role:
+        case "is_superuser":
+            result = current_user.is_superuser
+        case "is_active":
+            result = current_user.is_active
+        case _:
+            result = False
+    return {"has_role_permission": result}
