@@ -4,8 +4,8 @@ from starlette.status import HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
 
 from app.auth import schemas
 from app.auth.schemas import (
+    EmailRequest,
     PasswordResetConfirm,
-    PasswordResetRequest,
     TokenRefreshRequest,
     UserLogin,
 )
@@ -13,6 +13,7 @@ from app.auth.services import (
     authenticate_user,
     initiate_password_reset,
     register_user,
+    resend_verification_email,
     reset_password,
     verify_user_email,
 )
@@ -73,7 +74,7 @@ async def refresh_token(data: TokenRefreshRequest):
 
 @router.post("/reset-password")
 async def request_password_reset(
-    data: PasswordResetRequest,
+    data: EmailRequest,
     db: AsyncSession = Depends(get_db),
     background_tasks: BackgroundTasks = BackgroundTasks(),
 ):
@@ -86,3 +87,14 @@ async def request_password_reset(
 async def confirm_password_reset(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
     """Reset user's password using a valid reset token."""
     return await reset_password(data.token, data.new_password, db)
+
+
+@router.post("/resend-verification")
+async def resend_verification(
+    data: EmailRequest,
+    db: AsyncSession = Depends(get_db),
+    background_tasks: BackgroundTasks = BackgroundTasks(),
+):
+    """Resend verification token."""
+    await resend_verification_email(data.email, db, background_tasks)
+    return {"message": "Verification email resent"}

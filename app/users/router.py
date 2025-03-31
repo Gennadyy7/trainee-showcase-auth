@@ -19,6 +19,7 @@ async def get_users(
     params: SortQueryParams = Depends(),
     username: str | None = None,
     is_active: bool | None = None,
+    is_superuser: bool | None = None,
 ):
     """Retrieve a paginated list of users with optional filtering and sorting."""
     query = select(User)
@@ -27,6 +28,8 @@ async def get_users(
         query = query.where(User.username.ilike(f"%{username}%"))
     if is_active is not None:
         query = query.where(User.is_active == is_active)
+    if is_superuser is not None:
+        query = query.where(User.is_superuser == is_superuser)
 
     sort_field, sort_order = params.sort.split(":")
     order_by = getattr(User, sort_field)

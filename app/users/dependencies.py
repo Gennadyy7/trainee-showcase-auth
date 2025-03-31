@@ -5,7 +5,12 @@ from pydantic import BaseModel, field_validator
 
 
 class SortQueryParams(BaseModel):
-    ALLOWED_SORT_FIELDS: ClassVar[set[str]] = {"created_at", "username"}
+    ALLOWED_SORT_FIELDS: ClassVar[set[str]] = {
+        "created_at",
+        "username",
+        "is_active",
+        "is_superuser",
+    }
     ALLOWED_DIRECTIONS: ClassVar[set[str]] = {"asc", "desc"}
 
     sort: str = Query(

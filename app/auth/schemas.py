@@ -39,7 +39,7 @@ class TokenResponse(BaseModel):
     token_type: str
 
 
-class PasswordResetRequest(BaseModel):
+class EmailRequest(BaseModel):
     email: EmailStr
 
 
