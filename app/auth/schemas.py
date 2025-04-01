@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Annotated, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 
 
 class UserCreate(BaseModel):
@@ -25,13 +25,12 @@ class UserResponse(BaseModel):
     is_active: bool
     is_superuser: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserUpdate(BaseModel):
-    username: Optional[str] = None
-    password: Optional[str] = None
+    username: Optional[Annotated[str, StringConstraints(min_length=3, max_length=150)]] = None
+    password: Optional[Annotated[str, StringConstraints(min_length=8)]] = None
 
 
 class TokenResponse(BaseModel):

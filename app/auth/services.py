@@ -22,7 +22,7 @@ async def register_user(
     result = await db.execute(select(User).where(User.email == user_data.email))
     existing_user = result.scalars().first()
     if existing_user:
-        raise HTTPException(HTTP_400_BAD_REQUEST, "Email уже зарегистрирован")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Email is already registered")
 
     hashed_password = get_password_hash(user_data.password)
 
@@ -59,14 +59,14 @@ async def verify_user_email(db: AsyncSession, token: str) -> User:
     confirmation_token = result.scalars().first()
 
     if not confirmation_token:
-        raise HTTPException(HTTP_400_BAD_REQUEST, "Неверный токен")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Invalid token")
 
     if confirmation_token.expires_at < datetime.now(UTC):
-        raise HTTPException(HTTP_400_BAD_REQUEST, "Срок действия токена истек")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "The token has expired")
 
     user = await db.get(User, confirmation_token.user_id)
     if not user:
-        raise HTTPException(HTTP_400_BAD_REQUEST, "Пользователь не найден")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
 
     user.is_active = True
     user.confirmed_at = datetime.now(UTC)
@@ -95,7 +95,7 @@ async def initiate_password_reset(
     """Initiate a password reset process by generating a token and sending a reset email."""
     user = await db.execute(select(User).where(User.email == email))
     user = user.scalars().first()
-    if user:
+    if user and user.is_active:
         token = str(uuid.uuid4())
         expires_at = datetime.now(UTC) + timedelta(hours=24)
 
@@ -105,6 +105,8 @@ async def initiate_password_reset(
 
         reset_link = f"{settings.AUTH_SERVICE_URL}/auth/reset-password/confirm?token={token}"
         background_tasks.add_task(send_password_reset_email, user.email, reset_link)
+    else:
+        raise HTTPException(HTTP_400_BAD_REQUEST, "User not found or inactive")
 
 
 async def reset_password(token: str, new_password: str, db: AsyncSession) -> User:
@@ -113,14 +115,14 @@ async def reset_password(token: str, new_password: str, db: AsyncSession) -> Use
     reset_token = result.scalars().first()
 
     if not reset_token:
-        raise HTTPException(400, "Invalid token")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Invalid token")
 
     if reset_token.expires_at < datetime.now(UTC):
-        raise HTTPException(400, "Token expired")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "Token expired")
 
     user = await db.get(User, reset_token.user_id)
     if not user:
-        raise HTTPException(400, "User not found")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
 
     user.password_hash = get_password_hash(new_password)
     await db.delete(reset_token)
@@ -136,9 +138,9 @@ async def resend_verification_email(
     user = await db.execute(select(User).where(User.email == email))
     user = user.scalars().first()
     if not user:
-        raise HTTPException(400, "User not found")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
     if user.is_active:
-        raise HTTPException(400, "User already confirmed")
+        raise HTTPException(HTTP_400_BAD_REQUEST, "User already confirmed")
 
     await db.execute(
         delete(EmailConfirmationToken).where(EmailConfirmationToken.user_id == user.id)
