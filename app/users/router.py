@@ -55,12 +55,16 @@ async def update_me(
     db: AsyncSession = Depends(get_db),
 ):
     """Update the currently authenticated user's details, such as password or username."""
+    changes_made = False
     if update_data.password:
         current_user.password_hash = get_password_hash(update_data.password)
+        changes_made = True
     if update_data.username:
         current_user.username = update_data.username
-    await db.commit()
-    await db.refresh(current_user)
+        changes_made = True
+    if changes_made:
+        await db.commit()
+        await db.refresh(current_user)
     return current_user
 
 

@@ -19,9 +19,8 @@ class SortQueryParams(BaseModel):
         examples=["created_at:desc", "username:asc"],
     )
 
-    @classmethod
     @field_validator("sort")
-    def validate_sort(cls, value: str) -> str:
+    def validate_sort(cls, value: str) -> str:  # pylint: disable=no-self-argument
         """Validate sorting parameters
         ensuring valid fields/directions and format (field:direction)."""
         try:
