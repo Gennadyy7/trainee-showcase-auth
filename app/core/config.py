@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     DB_PASSWORD: str
     DB_NAME: str
 
+    REDIS_HOST: str
+    REDIS_PORT: str
+    REDIS_DB: str
+
+    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    REFRESH_TOKEN_EXPIRE_DAYS: int
+
     @property
     def DATABASE_URL(self) -> str:
         """Generate the database connection URL for SQLAlchemy."""

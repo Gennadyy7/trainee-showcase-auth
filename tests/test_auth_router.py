@@ -41,8 +41,11 @@ def mock_background_tasks():
 
 
 @pytest.mark.asyncio
-async def test_login_success(mock_db_session):
-    """Test successful user login returns valid tokens."""
+@patch("app.core.security.redis_client")
+async def test_login_success(mock_redis, mock_db_session):
+    """
+    Test successful user login: verify token generation, Redis storage, and response structure.
+    """
     mock_user = User(
         id=uuid4(),
         email="test@example.com",
@@ -53,6 +56,8 @@ async def test_login_success(mock_db_session):
     mock_result = MagicMock()
     mock_result.scalars.return_value.first.return_value = mock_user
     mock_db_session.execute.return_value = mock_result
+
+    mock_redis.setex = AsyncMock()
 
     with pytest.MonkeyPatch.context() as mp:
         mock_auth = AsyncMock(return_value=mock_user)
@@ -75,6 +80,8 @@ async def test_login_success(mock_db_session):
     assert refresh_payload["sub"] == str(mock_user.id)
     assert refresh_payload["token_type"] == "refresh"
 
+    mock_redis.setex.assert_awaited_once()
+
 
 @pytest.mark.asyncio
 async def test_login_invalid_credentials(mock_db_session):
@@ -95,17 +102,40 @@ async def test_login_invalid_credentials(mock_db_session):
 
 
 @pytest.mark.asyncio
-async def test_refresh_token_success():
-    """Test successful token refresh"""
-    valid_refresh_token = create_refresh_token({"sub": str(uuid4())})
+async def test_refresh_token_success(monkeypatch):
+    """
+    Test successful token refresh.
+    Mock Redis using MonkeyPatch to avoid connection errors.
+    """
+    mock_redis = AsyncMock()
+    mock_redis.get = AsyncMock(return_value="valid_refresh_token")
+    mock_redis.delete = AsyncMock()
+    mock_redis.setex = AsyncMock()
+
+    monkeypatch.setattr("app.core.security.redis_client", mock_redis)
+    monkeypatch.setattr("app.auth.router.redis_client", mock_redis)
+
+    user_id = str(uuid4())
+    valid_refresh_token = await create_refresh_token({"sub": user_id})
+
     data = TokenRefreshRequest(refresh_token=valid_refresh_token)
 
+    mock_redis.get.return_value = valid_refresh_token
+
     response = await refresh_token(data)
+
+    assert "access_token" in response
     access_token = response["access_token"]
     payload = decode_token(access_token)
 
     assert payload["token_type"] == "access"
     assert "exp" in payload
+    assert payload["sub"] == user_id
+
+    mock_redis.get.assert_awaited_once_with(f"refresh_token:{user_id}")
+    mock_redis.delete.assert_awaited_once_with(f"refresh_token:{user_id}")
+
+    assert mock_redis.setex.await_count == 2
 
 
 @pytest.mark.asyncio
@@ -113,7 +143,7 @@ async def test_refresh_token_success():
     "invalid_token",
     [
         "invalidtoken",
-        create_access_token({"sub": "123"}),  # Wrong token type
+        create_access_token({"sub": "123"}),
     ],
 )
 async def test_refresh_token_invalid(invalid_token):

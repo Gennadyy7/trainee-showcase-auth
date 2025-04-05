@@ -10,7 +10,6 @@ from app.auth.models import User
 from app.core.config import settings
 from app.core.security import (
     ALGORITHM,
-    REFRESH_TOKEN_EXPIRE_DAYS,
     SECRET_KEY,
     create_access_token,
     create_refresh_token,
@@ -159,22 +158,30 @@ def test_create_access_token_payload_integrity():
         (timedelta(hours=12), 0.5),
     ],
 )
-def test_create_refresh_token_expiry(
-    expires_delta, expected_days
+@patch("app.core.security.redis_client")
+@pytest.mark.asyncio
+async def test_create_refresh_token_expiry(
+    mock_redis, expires_delta, expected_days
 ):  # pylint: disable=unused-argument
-    """Test refresh token expiration time with different delta values."""
+    """
+    Test refresh token creation and expiry time validation for different expiration durations.
+    """
+    mock_redis.setex = AsyncMock()
+
     data = {"sub": "testuser"}
-    token = create_refresh_token(data, expires_delta)
+    token = await create_refresh_token(data, expires_delta)
     decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
 
     assert decoded["sub"] == "testuser"
     assert decoded["token_type"] == "refresh"
 
     now = datetime.now(UTC)
-    expected_expiry = now + (expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
+    expected_expiry = now + (expires_delta or timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS))
     actual_expiry = datetime.fromtimestamp(decoded["exp"], tz=UTC)
 
     assert abs((actual_expiry - expected_expiry).total_seconds()) <= 1
+
+    mock_redis.setex.assert_called_once()
 
 
 @pytest.mark.parametrize(

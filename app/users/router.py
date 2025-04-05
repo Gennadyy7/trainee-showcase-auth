@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.models import User
 from app.auth.schemas import RolePermissionRequest, UserResponse, UserUpdate
 from app.core.database import get_db
+from app.core.redis_setup import redis_client
 from app.core.security import get_current_user, get_password_hash
 from app.users.dependencies import SortQueryParams
 
@@ -93,3 +94,12 @@ async def check_user_role(
         case _:
             result = False
     return {"has_role_permission": result}
+
+
+@router.post("/logout")
+async def logout(current_user: User = Depends(get_current_user)):
+    """
+    Log out the user by deleting their refresh token from Redis.
+    """
+    await redis_client.delete(f"refresh_token:{current_user.id}")
+    return {"message": "Successfully logged out"}

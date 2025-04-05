@@ -18,6 +18,7 @@ from app.auth.services import (
     verify_user_email,
 )
 from app.core.database import get_db
+from app.core.redis_setup import redis_client
 from app.core.security import create_access_token, create_refresh_token, decode_token
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -44,28 +45,44 @@ async def login(
     credentials: UserLogin,
     db: AsyncSession = Depends(get_db),
 ):
-    """Authenticate a user and return access and refresh tokens."""
+    """
+    Authenticate a user and return access and refresh tokens upon successful login.
+    """
     user = await authenticate_user(db, credentials.email, credentials.password)
     if not user:
         raise HTTPException(HTTP_401_UNAUTHORIZED, "Invalid credentials")
 
+    access = create_access_token({"sub": str(user.id)})
+    refresh = await create_refresh_token({"sub": str(user.id)})
+
     return {
-        "access_token": create_access_token({"sub": str(user.id)}),
-        "refresh_token": create_refresh_token({"sub": str(user.id)}),
+        "access_token": access,
+        "refresh_token": refresh,
         "token_type": "bearer",
     }
 
 
 @router.post("/refresh")
 async def refresh_token(data: TokenRefreshRequest):
-    """Generate a new access token using a valid refresh token."""
+    """
+    Refresh access and refresh tokens using a valid refresh token.
+    """
     try:
         payload = decode_token(data.refresh_token)
-        if payload["token_type"] != "refresh":
-            raise HTTPException(400, "Invalid token type")
         user_id = payload["sub"]
+
+        stored_token = await redis_client.get(f"refresh_token:{user_id}")
+        if not stored_token or stored_token != data.refresh_token:
+            raise HTTPException(401, "Invalid refresh token")
+
+        await redis_client.delete(f"refresh_token:{user_id}")
+
+        access_token = create_access_token({"sub": user_id})
+        refresh_token = await create_refresh_token({"sub": user_id})
+
         return {
-            "access_token": create_access_token({"sub": user_id}),
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
         }
     except Exception as exc:
@@ -85,7 +102,9 @@ async def request_password_reset(
 
 @router.post("/reset-password/confirm")
 async def confirm_password_reset(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
-    """Reset user's password using a valid reset token."""
+    """
+    Confirm password reset by validating the reset token and updating the user's password.
+    """
     return await reset_password(data.token, data.new_password, db)
 
 
