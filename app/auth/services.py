@@ -12,6 +12,7 @@ from app.auth.models import EmailConfirmationToken, PasswordResetToken, User
 from app.auth.schemas import UserCreate
 from app.core.aws_ses import send_password_reset_email, send_verification_email
 from app.core.config import settings
+from app.core.kafka_client import send_message
 from app.core.security import get_password_hash, verify_password
 
 
@@ -48,6 +49,12 @@ async def register_user(
     verification_link = f"{settings.AUTH_SERVICE_URL}/auth/verify/{token}"
     background_tasks.add_task(send_verification_email, user.email, verification_link)
 
+    user_event = {
+        "user_id": str(user.id),
+        "avatar_url": user_data.avatar_url,
+        "event_type": "USER_CREATED",
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
     return user
 
 

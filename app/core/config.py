@@ -38,7 +38,11 @@ class Settings(BaseSettings):
     AWS_REGION: str = "us-east-1"
     AWS_ENDPOINT_URL: str = "http://localstack:4566"
     EMAIL_FROM: str = "no-reply@yourdomain.com"
-    KAFKA_BOOTSTRAP_SERVERS: str = "kafka:9092"
+    KAFKA_BOOTSTRAP_SERVERS: str = "kafka:29092"
+
+    # Kafka topics
+    KAFKA_AUTH_TO_CORE_TOPIC: str = "auth-core"
+    KAFKA_CORE_TO_AUTH_TOPIC: str = "core-auth"
 
     SECRET_KEY: str  # JWT
     EMAIL_TOKEN_EXPIRE_HOURS: int = 24
