@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Optional
 
-from fastapi import BackgroundTasks, HTTPException
+from fastapi import BackgroundTasks, Depends, HTTPException
 from pydantic import EmailStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,14 +12,18 @@ from app.auth.models import EmailConfirmationToken, PasswordResetToken, User
 from app.auth.schemas import UserCreate
 from app.core.aws_ses import send_password_reset_email, send_verification_email
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.kafka_client import send_message
 from app.core.security import get_password_hash, verify_password
 
 
 async def register_user(
-    db: AsyncSession, user_data: UserCreate, background_tasks: BackgroundTasks
+    user_data: UserCreate,
+    db: AsyncSession = Depends(get_db),
+    background_tasks: BackgroundTasks = BackgroundTasks(),
 ) -> User:
     """Register a new user, create an email confirmation token, and send a verification email."""
+    print("AUTH: Сообщение обрабатывается:", user_data)
     result = await db.execute(select(User).where(User.email == user_data.email))
     existing_user = result.scalars().first()
     if existing_user:
@@ -55,6 +59,7 @@ async def register_user(
         "event_type": "USER_CREATED",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
+    print("AUTH: Сообщение отправлено:", user_event)
     return user
 
 

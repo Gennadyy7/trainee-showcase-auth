@@ -1,8 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.status import HTTP_201_CREATED, HTTP_401_UNAUTHORIZED
+from starlette.status import HTTP_401_UNAUTHORIZED
 
-from app.auth import schemas
 from app.auth.schemas import (
     EmailRequest,
     PasswordResetConfirm,
@@ -12,7 +11,6 @@ from app.auth.schemas import (
 from app.auth.services import (
     authenticate_user,
     initiate_password_reset,
-    register_user,
     resend_verification_email,
     reset_password,
     verify_user_email,
@@ -24,14 +22,14 @@ from app.core.security import create_access_token, create_refresh_token, decode_
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 
-@router.post("/register", status_code=HTTP_201_CREATED)
-async def register(
-    user_data: schemas.UserCreate,
-    db: AsyncSession = Depends(get_db),
-    background_tasks: BackgroundTasks = BackgroundTasks(),
-):
-    """Register a new user and trigger email verification in the background."""
-    return await register_user(db, user_data, background_tasks)
+# @router.post("/register", status_code=HTTP_201_CREATED)
+# async def register(
+#     user_data: schemas.UserCreate,
+#     db: AsyncSession = Depends(get_db),
+#     background_tasks: BackgroundTasks = BackgroundTasks(),
+# ):
+#     """Register a new user and trigger email verification in the background."""
+#     return await register_user(db, user_data, background_tasks)
 
 
 @router.get("/verify/{token}")

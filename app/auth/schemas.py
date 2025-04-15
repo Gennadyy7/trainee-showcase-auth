@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 class UserCreate(BaseModel):
     email: EmailStr
     username: Annotated[str, StringConstraints(min_length=3, max_length=150)]
-    password: Annotated[str, StringConstraints(min_length=8)]
+    password: Annotated[str, StringConstraints(min_length=8, max_length=150)]
     avatar_url: Optional[str] = None
 
 
