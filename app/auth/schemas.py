@@ -34,12 +34,6 @@ class UserUpdate(BaseModel):
     password: Optional[Annotated[str, StringConstraints(min_length=8)]] = None
 
 
-class TokenResponse(BaseModel):
-    access_token: str
-    refresh_token: str
-    token_type: str
-
-
 class EmailRequest(BaseModel):
     email: EmailStr
 

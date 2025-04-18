@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     REFRESH_TOKEN_EXPIRE_DAYS: int
 
+    CORE_SERVICE_URL: str
+    TOKEN_VERIFICATION_PATH: str
+
     @property
     def DATABASE_URL(self) -> str:
         """Generate the database connection URL for SQLAlchemy."""
@@ -46,7 +49,6 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str  # JWT
     EMAIL_TOKEN_EXPIRE_HOURS: int = 24
-    AUTH_SERVICE_URL: str = "http://localhost:8000"
 
     REDIS_URL: str = "redis://redis:6379/0"
 

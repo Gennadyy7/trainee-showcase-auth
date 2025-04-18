@@ -1,15 +1,44 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.message_handlers import handle_user_creation_request
+from app.auth.message_handlers import (
+    handle_login_request,
+    handle_refresh_request,
+    handle_user_creation_request,
+    handle_verify_email_request,
+)
 from app.core.config import settings
 from app.core.kafka_client import consume_messages
 
 
 async def start_kafka_consumer(db: AsyncSession):
     """
-    Start consuming messages from Kafka for user creation requests.
+    Start consuming messages from Kafka for both user creation and email verification requests.
     """
+    message_handlers = {
+        "USER_CREATION_REQUEST": lambda message: handle_user_creation_request(
+            message=message, db=db
+        ),
+        "VERIFY_EMAIL_REQUEST": lambda message: handle_verify_email_request(
+            message=message, db=db
+        ),
+        "LOGIN_REQUEST": lambda message: handle_login_request(message=message, db=db),
+        "TOKEN_REFRESH_REQUEST": handle_refresh_request,
+    }
+
+    async def message_router(message: dict):
+        """
+        Route incoming Kafka messages to the appropriate handler based on event type.
+        """
+        event_type = message.get("event_type", "").upper()
+        handler = message_handlers.get(event_type)
+
+        if not handler:
+            print(f"Unknown event type: {event_type}")
+            return
+
+        await handler(message)
+
     await consume_messages(
         topic=settings.KAFKA_CORE_TO_AUTH_TOPIC,
-        message_handler=lambda message: handle_user_creation_request(message, db),
+        message_handler=message_router,
     )

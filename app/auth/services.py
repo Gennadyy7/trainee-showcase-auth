@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Optional
@@ -6,21 +7,26 @@ from fastapi import BackgroundTasks, Depends, HTTPException
 from pydantic import EmailStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.status import HTTP_400_BAD_REQUEST
+from starlette.status import HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED
 
 from app.auth.models import EmailConfirmationToken, PasswordResetToken, User
-from app.auth.schemas import UserCreate
+from app.auth.schemas import TokenRefreshRequest, UserCreate, UserLogin
 from app.core.aws_ses import send_password_reset_email, send_verification_email
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.kafka_client import send_message
-from app.core.security import get_password_hash, verify_password
+from app.core.redis_setup import redis_client
+from app.core.security import (
+    create_access_token,
+    create_refresh_token,
+    decode_token,
+    get_password_hash,
+    verify_password,
+)
 
 
 async def register_user(
     user_data: UserCreate,
     db: AsyncSession = Depends(get_db),
-    background_tasks: BackgroundTasks = BackgroundTasks(),
 ) -> User:
     """Register a new user, create an email confirmation token, and send a verification email."""
     print("AUTH: Сообщение обрабатывается:", user_data)
@@ -50,20 +56,14 @@ async def register_user(
     db.add(confirmation_token)
     await db.commit()
 
-    verification_link = f"{settings.AUTH_SERVICE_URL}/auth/verify/{token}"
-    background_tasks.add_task(send_verification_email, user.email, verification_link)
+    verification_link = f"{settings.CORE_SERVICE_URL}{settings.TOKEN_VERIFICATION_PATH}{token}/"
+    # background_tasks.add_task(send_verification_email, user.email, verification_link)
+    asyncio.create_task(send_verification_email(user.email, verification_link))
 
-    user_event = {
-        "user_id": str(user.id),
-        "avatar_url": user_data.avatar_url,
-        "event_type": "USER_CREATED",
-    }
-    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено:", user_event)
     return user
 
 
-async def verify_user_email(db: AsyncSession, token: str) -> User:
+async def verify_user_email(token: str, db: AsyncSession = Depends(get_db)):
     """Verify a user's email using the provided token and activate the user account."""
     result = await db.execute(
         select(EmailConfirmationToken).where(EmailConfirmationToken.token == token)
@@ -86,7 +86,24 @@ async def verify_user_email(db: AsyncSession, token: str) -> User:
     await db.delete(confirmation_token)
     await db.commit()
 
-    return user
+
+async def service_login(
+    credentials: UserLogin,
+    db: AsyncSession = Depends(get_db),
+):
+    """Authenticate a user and generate access and refresh tokens."""
+    user = await authenticate_user(db, credentials.email, credentials.password)
+    if not user:
+        raise HTTPException(HTTP_401_UNAUTHORIZED, "Invalid credentials")
+
+    access = create_access_token({"sub": str(user.id)})
+    refresh = await create_refresh_token({"sub": str(user.id)})
+
+    return {
+        "access_token": access,
+        "refresh_token": refresh,
+        "token_type": "bearer",
+    }
 
 
 async def authenticate_user(db: AsyncSession, email: str, password: str) -> Optional[User]:
@@ -99,6 +116,30 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Opti
         await db.commit()
         return user
     return None
+
+
+async def service_refresh_token(data: TokenRefreshRequest):
+    """Refresh access and refresh tokens using a valid refresh token."""
+    try:
+        payload = decode_token(data.refresh_token)
+        user_id = payload["sub"]
+
+        stored_token = await redis_client.get(f"refresh_token:{user_id}")
+        if not stored_token or stored_token != data.refresh_token:
+            raise HTTPException(HTTP_401_UNAUTHORIZED, "Invalid refresh token")
+
+        await redis_client.delete(f"refresh_token:{user_id}")
+
+        access_token = create_access_token({"sub": user_id})
+        refresh_token = await create_refresh_token({"sub": user_id})
+
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+        }
+    except Exception as exc:
+        raise HTTPException(HTTP_401_UNAUTHORIZED, "Invalid refresh token") from exc
 
 
 async def initiate_password_reset(

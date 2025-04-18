@@ -61,7 +61,7 @@ strict = false
 
 [tool.pylint.main]
 
-disable = ["C0114", "E0401", "C0103", "C0115", "R0903", "W0621"]
+disable = ["C0114", "E0401", "C0103", "C0115", "R0903", "W0621", "W0718"]
 ignore-patterns = [
     ".*migrations/.*\\.py$",
 ]

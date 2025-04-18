@@ -5,7 +5,9 @@ from app.core.config import settings
 
 async def send_verification_email(email: str, verification_link: str):
     """Send an email verification link to the user's email address."""
+    print("Внутри фоновой задачи перед сессией")
     session = aioboto3.Session()
+    print("Сообщение на почту отправляется с таким токеном:", verification_link)
     async with session.client(
         "ses",
         endpoint_url=settings.AWS_ENDPOINT_URL,
