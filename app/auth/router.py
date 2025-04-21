@@ -6,7 +6,6 @@ from app.auth.schemas import (
     PasswordResetConfirm,
 )
 from app.auth.services import (
-    initiate_password_reset,
     resend_verification_email,
     reset_password,
 )
@@ -80,15 +79,15 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 #         raise HTTPException(401, "Invalid refresh token") from exc
 
 
-@router.post("/reset-password")
-async def request_password_reset(
-    data: EmailRequest,
-    db: AsyncSession = Depends(get_db),
-    background_tasks: BackgroundTasks = BackgroundTasks(),
-):
-    """Initiate password reset by sending a reset link to the user's email."""
-    await initiate_password_reset(data.email, db, background_tasks)
-    return {"message": "Reset instructions sent"}
+# @router.post("/reset-password")
+# async def request_password_reset(
+#     data: EmailRequest,
+#     db: AsyncSession = Depends(get_db),
+#     background_tasks: BackgroundTasks = BackgroundTasks(),
+# ):
+#     """Initiate password reset by sending a reset link to the user's email."""
+#     await initiate_password_reset(data.email, db, background_tasks)
+#     return {"message": "Reset instructions sent"}
 
 
 @router.post("/reset-password/confirm")

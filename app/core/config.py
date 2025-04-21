@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     CORE_SERVICE_URL: str
     TOKEN_VERIFICATION_PATH: str
+    PASSWORD_RESET_CONFIRM_PATH: str
 
     @property
     def DATABASE_URL(self) -> str:

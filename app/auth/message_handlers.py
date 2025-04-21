@@ -3,8 +3,9 @@ from functools import wraps
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.schemas import TokenRefreshRequest, UserCreate, UserLogin
+from app.auth.schemas import EmailRequest, TokenRefreshRequest, UserCreate, UserLogin
 from app.auth.services import (
+    initiate_password_reset,
     register_user,
     service_login,
     service_refresh_token,
@@ -128,5 +129,20 @@ async def handle_refresh_request(message: dict):
         "event_type": "TOKEN_REFRESH_SUCCESSFUL",
         "detail": "User token refreshing was successful.",
         **tokens_data,
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_password_reset_request(message: dict, db: AsyncSession):
+    """Handle password reset request from Kafka message."""
+    print("AUTH: Получено сообщение для сброса пароля:", message)
+    data = EmailRequest(email=message.get("email"))
+    await initiate_password_reset(data=data, db=db)
+    event = {
+        "event_type": "PASSWORD_RESET_INITIATED",
+        "detail": (
+            "The token for resetting the user password " "has been generated and sent to the mail."
+        ),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
