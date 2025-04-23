@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED
 
 from app.auth.models import EmailConfirmationToken, PasswordResetToken, User
-from app.auth.schemas import EmailRequest, TokenRefreshRequest, UserCreate, UserLogin
+from app.auth.schemas import (
+    EmailRequest,
+    PasswordResetConfirm,
+    TokenRefreshRequest,
+    UserCreate,
+    UserLogin,
+)
 from app.core.aws_ses import send_password_reset_email, send_verification_email
 from app.core.config import settings
 from app.core.database import get_db
@@ -158,17 +164,16 @@ async def initiate_password_reset(
         db.add(reset_token)
         await db.commit()
 
-        reset_link = (
-            f"{settings.CORE_SERVICE_URL}{settings.PASSWORD_RESET_CONFIRM_PATH}?token={token}"
-        )
+        reset_link = f"{settings.CORE_SERVICE_URL}{settings.PASSWORD_RESET_CONFIRM_PATH}{token}/"
         # background_tasks.add_task(send_password_reset_email, user.email, reset_link)
         asyncio.create_task(send_password_reset_email(user.email, reset_link))
     else:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found or inactive")
 
 
-async def reset_password(token: str, new_password: str, db: AsyncSession) -> User:
+async def reset_password(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
     """Reset a user's password using a valid password reset token."""
+    token, new_password = data.token, data.new_password
     result = await db.execute(select(PasswordResetToken).where(PasswordResetToken.token == token))
     reset_token = result.scalars().first()
 
@@ -185,8 +190,6 @@ async def reset_password(token: str, new_password: str, db: AsyncSession) -> Use
     user.password_hash = get_password_hash(new_password)
     await db.delete(reset_token)
     await db.commit()
-
-    return user
 
 
 async def resend_verification_email(

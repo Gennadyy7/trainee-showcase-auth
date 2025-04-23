@@ -3,11 +3,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.schemas import (
     EmailRequest,
-    PasswordResetConfirm,
 )
 from app.auth.services import (
     resend_verification_email,
-    reset_password,
 )
 from app.core.database import get_db
 
@@ -90,12 +88,12 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
 #     return {"message": "Reset instructions sent"}
 
 
-@router.post("/reset-password/confirm")
-async def confirm_password_reset(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
-    """
-    Confirm password reset by validating the reset token and updating the user's password.
-    """
-    return await reset_password(data.token, data.new_password, db)
+# @router.post("/reset-password/confirm")
+# async def confirm_password_reset(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
+#     """
+#     Confirm password reset by validating the reset token and updating the user's password.
+#     """
+#     return await reset_password(data.token, data.new_password, db)
 
 
 @router.post("/resend-verification")

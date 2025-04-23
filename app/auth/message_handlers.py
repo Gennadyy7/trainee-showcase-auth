@@ -3,10 +3,17 @@ from functools import wraps
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.schemas import EmailRequest, TokenRefreshRequest, UserCreate, UserLogin
+from app.auth.schemas import (
+    EmailRequest,
+    PasswordResetConfirm,
+    TokenRefreshRequest,
+    UserCreate,
+    UserLogin,
+)
 from app.auth.services import (
     initiate_password_reset,
     register_user,
+    reset_password,
     service_login,
     service_refresh_token,
     verify_user_email,
@@ -142,7 +149,25 @@ async def handle_password_reset_request(message: dict, db: AsyncSession):
     event = {
         "event_type": "PASSWORD_RESET_INITIATED",
         "detail": (
-            "The token for resetting the user password " "has been generated and sent to the mail."
+            "The token for resetting the user password has been generated and sent to the mail."
         ),
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_password_reset_confirm_request(message: dict, db: AsyncSession):
+    """
+    Handle password reset confirmation based on the incoming Kafka message.
+    """
+    print("AUTH: Получено сообщение для подтверждения сброса пароля:", message)
+    data = PasswordResetConfirm(
+        token=message.get("token"),
+        new_password=message.get("new_password"),
+    )
+    await reset_password(data=data, db=db)
+    event = {
+        "event_type": "PASSWORD_RESET_COMPLETED",
+        "detail": ("The user's password has been successfully changed."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
