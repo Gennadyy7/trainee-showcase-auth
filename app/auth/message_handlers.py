@@ -13,6 +13,7 @@ from app.auth.schemas import (
 from app.auth.services import (
     initiate_password_reset,
     register_user,
+    resend_verification_email,
     reset_password,
     service_login,
     service_refresh_token,
@@ -169,5 +170,20 @@ async def handle_password_reset_confirm_request(message: dict, db: AsyncSession)
     event = {
         "event_type": "PASSWORD_RESET_COMPLETED",
         "detail": ("The user's password has been successfully changed."),
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_resend_verification_request(message: dict, db: AsyncSession):
+    """
+    Handle resending verification email based on the incoming Kafka message.
+    """
+    print("AUTH: Получено сообщение для повторной отправки письма верификации:", message)
+    data = EmailRequest(email=message.get("email"))
+    await resend_verification_email(data=data, db=db)
+    event = {
+        "event_type": "RESEND_VERIFICATION_COMPLETED",
+        "detail": ("Re-sending the verification email was successful."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)

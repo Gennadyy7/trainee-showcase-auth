@@ -3,8 +3,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Optional
 
-from fastapi import BackgroundTasks, Depends, HTTPException
-from pydantic import EmailStr
+from fastapi import Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.status import HTTP_400_BAD_REQUEST, HTTP_401_UNAUTHORIZED
@@ -192,10 +191,9 @@ async def reset_password(data: PasswordResetConfirm, db: AsyncSession = Depends(
     await db.commit()
 
 
-async def resend_verification_email(
-    email: EmailStr, db: AsyncSession, background_tasks: BackgroundTasks
-):
+async def resend_verification_email(data: EmailRequest, db: AsyncSession = Depends(get_db)):
     """Resend verification token and delete the old token."""
+    email = data.email
     user = await db.execute(select(User).where(User.email == email))
     user = user.scalars().first()
     if not user:
@@ -213,5 +211,6 @@ async def resend_verification_email(
     db.add(new_token)
     await db.commit()
 
-    verification_link = f"{settings.AUTH_SERVICE_URL}/auth/verify/{token}"
-    background_tasks.add_task(send_verification_email, user.email, verification_link)
+    verification_link = f"{settings.CORE_SERVICE_URL}{settings.TOKEN_VERIFICATION_PATH}{token}/"
+    # background_tasks.add_task(send_verification_email, user.email, verification_link)
+    asyncio.create_task(send_verification_email(user.email, verification_link))

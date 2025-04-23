@@ -5,6 +5,7 @@ from app.auth.message_handlers import (
     handle_password_reset_confirm_request,
     handle_password_reset_request,
     handle_refresh_request,
+    handle_resend_verification_request,
     handle_user_creation_request,
     handle_verify_email_request,
 )
@@ -29,6 +30,9 @@ async def start_kafka_consumer(db: AsyncSession):
             message=message, db=db
         ),
         "PASSWORD_RESET_CONFIRM_REQUEST": lambda message: handle_password_reset_confirm_request(
+            message=message, db=db
+        ),
+        "RESEND_VERIFICATION_REQUEST": lambda message: handle_resend_verification_request(
             message=message, db=db
         ),
     }
