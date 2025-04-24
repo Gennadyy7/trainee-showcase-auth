@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.schemas import (
+    AuthenticationRequest,
     EmailRequest,
     PasswordResetConfirm,
     TokenRefreshRequest,
@@ -21,6 +22,7 @@ from app.auth.services import (
 )
 from app.core.config import settings
 from app.core.kafka_client import send_message
+from app.core.security import get_current_user
 
 
 def kafka_message_handler(topic: str):
@@ -185,5 +187,21 @@ async def handle_resend_verification_request(message: dict, db: AsyncSession):
     event = {
         "event_type": "RESEND_VERIFICATION_COMPLETED",
         "detail": ("Re-sending the verification email was successful."),
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_authentication_request(message: dict, db: AsyncSession):
+    """
+    Handle user authentication based on the incoming Kafka message.
+    """
+    print("AUTH: Получено сообщение для аутентификации:", message)
+    data = AuthenticationRequest(token=message.get("token"))
+    user_id = await get_current_user(data=data, db=db)
+    event = {
+        "event_type": "AUTHENTICATION_COMPLETED",
+        "user_id": user_id,
+        "detail": ("The user has successfully authenticated."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)

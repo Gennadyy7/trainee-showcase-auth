@@ -8,6 +8,7 @@ from passlib.context import CryptContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
+from app.auth.schemas import AuthenticationRequest
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.redis_setup import redis_client
@@ -23,10 +24,11 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 async def get_current_user(
-    token: str = Depends(oauth2_scheme),
+    data: AuthenticationRequest,
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """Retrieve the current authenticated user from the database using the provided token."""
+    token = data.token
     payload = decode_token(token)
     user_id = payload.get("sub")
     if not user_id:
@@ -36,7 +38,7 @@ async def get_current_user(
         raise HTTPException(401, "User not found")
     if not user.is_active:
         raise HTTPException(403, "User is inactive")
-    return user
+    return user_id
 
 
 def get_password_hash(password: str) -> str:

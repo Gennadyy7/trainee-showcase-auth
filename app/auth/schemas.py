@@ -54,3 +54,7 @@ class ValidRoles(str, Enum):
 
 class RolePermissionRequest(BaseModel):
     role: ValidRoles
+
+
+class AuthenticationRequest(BaseModel):
+    token: str

@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.message_handlers import (
+    handle_authentication_request,
     handle_login_request,
     handle_password_reset_confirm_request,
     handle_password_reset_request,
@@ -33,6 +34,9 @@ async def start_kafka_consumer(db: AsyncSession):
             message=message, db=db
         ),
         "RESEND_VERIFICATION_REQUEST": lambda message: handle_resend_verification_request(
+            message=message, db=db
+        ),
+        "AUTHENTICATION_REQUEST": lambda message: handle_authentication_request(
             message=message, db=db
         ),
     }
