@@ -25,6 +25,8 @@ class UserResponse(BaseModel):
     created_at: datetime
     is_active: bool
     is_superuser: bool
+    confirmed_at: Optional[datetime] = None
+    last_login: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -58,3 +60,7 @@ class RolePermissionRequest(BaseModel):
 
 class AuthenticationRequest(BaseModel):
     token: str
+
+
+class UserIDRequest(BaseModel):
+    id: UUID

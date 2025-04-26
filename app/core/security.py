@@ -6,6 +6,10 @@ from fastapi import Depends, HTTPException
 from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.status import (
+    HTTP_401_UNAUTHORIZED,
+    HTTP_403_FORBIDDEN,
+)
 
 from app.auth.models import User
 from app.auth.schemas import AuthenticationRequest
@@ -32,13 +36,13 @@ async def get_current_user(
     payload = decode_token(token)
     user_id = payload.get("sub")
     if not user_id:
-        raise HTTPException(401, "Invalid token")
+        raise HTTPException(HTTP_401_UNAUTHORIZED, "Invalid token")
     user = await db.get(User, user_id)
     if not user:
-        raise HTTPException(401, "User not found")
+        raise HTTPException(HTTP_401_UNAUTHORIZED, "User not found")
     if not user.is_active:
-        raise HTTPException(403, "User is inactive")
-    return user_id
+        raise HTTPException(HTTP_403_FORBIDDEN, "User is inactive")
+    return user
 
 
 def get_password_hash(password: str) -> str:

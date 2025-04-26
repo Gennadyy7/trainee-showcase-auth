@@ -12,6 +12,7 @@ from app.auth.message_handlers import (
 )
 from app.core.config import settings
 from app.core.kafka_client import consume_messages
+from app.users.message_handlers import handle_get_me_request
 
 
 async def start_kafka_consumer(db: AsyncSession):
@@ -39,6 +40,7 @@ async def start_kafka_consumer(db: AsyncSession):
         "AUTHENTICATION_REQUEST": lambda message: handle_authentication_request(
             message=message, db=db
         ),
+        "GET_ME_REQUEST": lambda message: handle_get_me_request(message=message, db=db),
     }
 
     async def message_router(message: dict):

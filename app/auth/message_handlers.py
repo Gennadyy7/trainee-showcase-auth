@@ -198,10 +198,10 @@ async def handle_authentication_request(message: dict, db: AsyncSession):
     """
     print("AUTH: Получено сообщение для аутентификации:", message)
     data = AuthenticationRequest(token=message.get("token"))
-    user_id = await get_current_user(data=data, db=db)
+    user = await get_current_user(data=data, db=db)
     event = {
         "event_type": "AUTHENTICATION_COMPLETED",
-        "user_id": user_id,
+        "user_id": str(user.id),
         "detail": ("The user has successfully authenticated."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
