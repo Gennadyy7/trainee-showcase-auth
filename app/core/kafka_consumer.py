@@ -40,7 +40,7 @@ async def start_kafka_consumer(db: AsyncSession):
         "AUTHENTICATION_REQUEST": lambda message: handle_authentication_request(
             message=message, db=db
         ),
-        "GET_ME_REQUEST": lambda message: handle_get_me_request(message=message, db=db),
+        "GET_USER_REQUEST": lambda message: handle_get_me_request(message=message, db=db),
     }
 
     async def message_router(message: dict):

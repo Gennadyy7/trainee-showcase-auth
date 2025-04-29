@@ -116,7 +116,12 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Opti
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalars().first()
 
-    if user and verify_password(password, user.password_hash) and user.is_active:
+    if not user.is_active:
+        raise HTTPException(
+            status_code=HTTP_401_UNAUTHORIZED, detail="User is inactive (verify the user)"
+        )
+
+    if user and verify_password(password, user.password_hash):
         user.last_login = datetime.now(UTC)
         await db.commit()
         return user

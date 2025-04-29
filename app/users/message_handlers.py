@@ -25,7 +25,7 @@ async def handle_get_me_request(message: dict, db: AsyncSession):
 
     user_event = {
         **user_response.model_dump(mode="json"),
-        "event_type": "GET_ME_COMPLETED",
+        "event_type": "GET_USER_COMPLETED",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
     print("AUTH: Сообщение отправлено:", user_event)
