@@ -1,4 +1,4 @@
-from typing import ClassVar
+from typing import ClassVar, Optional
 
 from fastapi import HTTPException, Query
 from pydantic import BaseModel, field_validator
@@ -37,3 +37,45 @@ class SortQueryParams(BaseModel):
             raise HTTPException(400, f"Invalid sort direction. Allowed: {allowed}")
 
         return value
+
+
+class UserQueryParams(SortQueryParams):
+    username: Optional[str] = Query(
+        default=None,
+        description="Filter by username (partial match)",
+        examples=["nikolas", "admin"],
+    )
+    is_active: Optional[bool] = Query(
+        default=None,
+        description="Filter by active status (true/false)",
+        examples=["true", "false", "1", "0"],
+    )
+    is_superuser: Optional[bool] = Query(
+        default=None,
+        description="Filter by superuser status (true/false)",
+        examples=["true", "false", "1", "0"],
+    )
+    page: int = Query(
+        default=1,
+        description="Page number for pagination",
+        gt=0,
+    )
+    size: int = Query(
+        default=10,
+        description="Number of items per page",
+        gt=0,
+        le=100,
+    )
+
+    @field_validator("is_active", "is_superuser", mode="before")
+    def convert_to_bool(cls, value):  # pylint: disable=no-self-argument
+        """Convert string values to boolean."""
+        if value is None:
+            return None
+        if isinstance(value, str):
+            value = value.lower()
+            if value in ("0", "false"):
+                return False
+            if value in ("1", "true"):
+                return True
+        return bool(value)
