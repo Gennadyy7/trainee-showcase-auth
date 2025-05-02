@@ -6,11 +6,12 @@ from app.auth.message_handlers import kafka_message_handler
 from app.auth.schemas import (
     UserIDRequest,
     UserResponse,
+    UserUpdate,
 )
 from app.core.config import settings
 from app.core.kafka_client import send_message
 from app.users.dependencies import UserQueryParams
-from app.users.services import get_user_by_id, get_users
+from app.users.services import get_user_by_id, get_users, update_user_by_id
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -78,3 +79,23 @@ async def handle_get_users_request(message: dict, db: AsyncSession):
 
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
     print("AUTH: Сообщение отправлено:", user_event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_update_user_request(message: dict, db: AsyncSession):
+    """
+    Handles the 'UPDATE_USER' request from Kafka, updates user data by ID,
+    and sends an 'UPDATE_USER_COMPLETED' event back to Kafka with the updated user information.
+    """
+    print("AUTH: Сообщение получено для обновления пользователя:", message)
+    data = UserUpdate(
+        id=message.get("user_id"),
+        username=message.get("username"),
+    )
+    user_data = await update_user_by_id(data=data, db=db)
+    user_event = {
+        **UserResponse.model_validate(user_data).model_dump(mode="json"),
+        "event_type": "UPDATE_USER_COMPLETED",
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
+    print("AUTH: Сообщение отправлено после обновления пользователя:", user_event)

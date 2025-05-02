@@ -32,8 +32,8 @@ class UserResponse(BaseModel):
 
 
 class UserUpdate(BaseModel):
+    id: UUID
     username: Optional[Annotated[str, StringConstraints(min_length=3, max_length=150)]] = None
-    password: Optional[Annotated[str, StringConstraints(min_length=8)]] = None
 
 
 class EmailRequest(BaseModel):

@@ -7,6 +7,7 @@ from starlette.status import HTTP_400_BAD_REQUEST
 from app.auth.models import User
 from app.auth.schemas import (
     UserIDRequest,
+    UserUpdate,
 )
 from app.core.database import get_db
 from app.users.dependencies import UserQueryParams
@@ -57,3 +58,21 @@ async def get_users(
 
     paginated_items = paginate(items, Params(page=params.page, size=params.size))
     return paginated_items
+
+
+async def update_user_by_id(
+    data: UserUpdate,
+    db: AsyncSession = Depends(get_db),
+):
+    """Update the currently authenticated user's details, such as password or username."""
+    user_id = data.id
+    print("AUTH: Обрабатывается update_user_by_id для такого id:", user_id)
+    user = await db.get(User, user_id)
+    changes_made = False
+    if data.username:
+        user.username = data.username
+        changes_made = True
+    if changes_made:
+        await db.commit()
+        await db.refresh(user)
+    return user
