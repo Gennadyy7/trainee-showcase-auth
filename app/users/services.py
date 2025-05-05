@@ -76,3 +76,16 @@ async def update_user_by_id(
         await db.commit()
         await db.refresh(user)
     return user
+
+
+async def delete_user_by_id(
+    data: UserIDRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Deletes a user by their ID from the database and commits the transaction."""
+    user_id = data.id
+    print("AUTH: Обрабатывается delete_user_by_id для такого id:", user_id)
+    user = await db.get(User, user_id)
+    await db.delete(user)
+    await db.commit()
+    return {"message": "User deleted"}

@@ -11,7 +11,12 @@ from app.auth.schemas import (
 from app.core.config import settings
 from app.core.kafka_client import send_message
 from app.users.dependencies import UserQueryParams
-from app.users.services import get_user_by_id, get_users, update_user_by_id
+from app.users.services import (
+    delete_user_by_id,
+    get_user_by_id,
+    get_users,
+    update_user_by_id,
+)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -99,3 +104,22 @@ async def handle_update_user_request(message: dict, db: AsyncSession):
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
     print("AUTH: Сообщение отправлено после обновления пользователя:", user_event)
+
+
+@kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
+async def handle_delete_user_request(message: dict, db: AsyncSession):
+    """
+    Handles the 'DELETE_USER' request from Kafka, deletes the user by ID,
+    and sends a 'DELETE_USER_COMPLETED' event back to Kafka.
+    """
+    print("AUTH: Сообщение получено для удаление пользователя:", message)
+    data = UserIDRequest(
+        id=message.get("user_id"),
+    )
+    data = await delete_user_by_id(data=data, db=db)
+    user_event = {
+        **data,
+        "event_type": "DELETE_USER_COMPLETED",
+    }
+    await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
+    print("AUTH: Сообщение отправлено после удаления пользователя:", user_event)

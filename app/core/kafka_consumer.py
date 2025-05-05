@@ -13,6 +13,7 @@ from app.auth.message_handlers import (
 from app.core.config import settings
 from app.core.kafka_client import consume_messages
 from app.users.message_handlers import (
+    handle_delete_user_request,
     handle_get_user_request,
     handle_get_users_request,
     handle_update_user_request,
@@ -47,6 +48,7 @@ async def start_kafka_consumer(db: AsyncSession):
         "GET_USER_REQUEST": lambda message: handle_get_user_request(message=message, db=db),
         "GET_USERS_REQUEST": lambda message: handle_get_users_request(message=message, db=db),
         "UPDATE_USER_REQUEST": lambda message: handle_update_user_request(message=message, db=db),
+        "DELETE_USER_REQUEST": lambda message: handle_delete_user_request(message=message, db=db),
     }
 
     async def message_router(message: dict):

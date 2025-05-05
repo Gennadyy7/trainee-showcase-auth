@@ -116,6 +116,9 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Opti
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalars().first()
 
+    if not user:
+        raise HTTPException(status_code=HTTP_401_UNAUTHORIZED, detail="User not found")
+
     if not user.is_active:
         raise HTTPException(
             status_code=HTTP_401_UNAUTHORIZED, detail="User is inactive (verify the user)"
