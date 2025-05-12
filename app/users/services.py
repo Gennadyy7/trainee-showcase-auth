@@ -45,7 +45,7 @@ async def get_users(
     if params.is_superuser is not None:
         query = query.where(User.is_superuser == params.is_superuser)
 
-    if params:
+    if params.sort:
         sort_field, sort_order = params.sort.split(":")
         order_by = getattr(User, sort_field)
         if sort_order == "asc":

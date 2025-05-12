@@ -13,7 +13,7 @@ class SortQueryParams(BaseModel):
     }
     ALLOWED_DIRECTIONS: ClassVar[set[str]] = {"asc", "desc"}
 
-    sort: str = Query(
+    sort: Optional[str] = Query(
         default="created_at:desc",
         description="Sort format: 'field:direction'",
         examples=["created_at:desc", "username:asc"],
@@ -23,6 +23,9 @@ class SortQueryParams(BaseModel):
     def validate_sort(cls, value: str) -> str:  # pylint: disable=no-self-argument
         """Validate sorting parameters
         ensuring valid fields/directions and format (field:direction)."""
+        if value is None:
+            return "created_at:desc"
+
         try:
             field, direction = value.split(":")
         except ValueError as exc:
