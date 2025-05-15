@@ -17,17 +17,6 @@ class Settings(BaseSettings):
     DB_PASSWORD: str
     DB_NAME: str
 
-    REDIS_HOST: str
-    REDIS_PORT: str
-    REDIS_DB: str
-
-    ACCESS_TOKEN_EXPIRE_MINUTES: int
-    REFRESH_TOKEN_EXPIRE_DAYS: int
-
-    CORE_SERVICE_URL: str
-    TOKEN_VERIFICATION_PATH: str
-    PASSWORD_RESET_CONFIRM_PATH: str
-
     @property
     def DATABASE_URL(self) -> str:
         """Generate the database connection URL for SQLAlchemy."""
@@ -37,21 +26,32 @@ class Settings(BaseSettings):
             f"{self.DB_HOST}:{self.DB_PORT}/{self.DB_NAME}"
         )
 
-    AWS_ACCESS_KEY_ID: str = "test"
-    AWS_SECRET_ACCESS_KEY: str = "test"
-    AWS_REGION: str = "us-east-1"
-    AWS_ENDPOINT_URL: str = "http://localstack:4566"
-    EMAIL_FROM: str = "no-reply@yourdomain.com"
-    KAFKA_BOOTSTRAP_SERVERS: str = "kafka:29092"
+    REDIS_HOST: str
+    REDIS_PORT: str
+    REDIS_DB: str
 
-    # Kafka topics
-    KAFKA_AUTH_TO_CORE_TOPIC: str = "auth-core"
-    KAFKA_CORE_TO_AUTH_TOPIC: str = "core-auth"
+    SECRET_KEY: str
 
-    SECRET_KEY: str  # JWT
-    EMAIL_TOKEN_EXPIRE_HOURS: int = 24
+    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    REFRESH_TOKEN_EXPIRE_DAYS: int
+    EMAIL_TOKEN_EXPIRE_HOURS: int
 
-    REDIS_URL: str = "redis://redis:6379/0"
+    CORE_SERVICE_URL: str
+    TOKEN_VERIFICATION_PATH: str
+    PASSWORD_RESET_CONFIRM_PATH: str
+
+    AWS_ACCESS_KEY_ID: str
+    AWS_SECRET_ACCESS_KEY: str
+    AWS_REGION: str
+    AWS_ENDPOINT_URL: str
+
+    EMAIL_FROM: str
+
+    KAFKA_BOOTSTRAP_SERVERS: str
+    KAFKA_AUTH_TO_CORE_TOPIC: str
+    KAFKA_CORE_TO_AUTH_TOPIC: str
+
+    REDIS_URL: str
 
 
 settings = Settings()
