@@ -34,7 +34,6 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """Register a new user, create an email confirmation token, and send a verification email."""
-    print("AUTH: Сообщение обрабатывается:", user_data)
     result = await db.execute(select(User).where(User.email == user_data.email))
     existing_user = result.scalars().first()
     if existing_user:

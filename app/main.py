@@ -18,8 +18,6 @@ async def lifespan(app: FastAPI):  # pylint: disable=unused-argument
         asyncio.create_task(start_kafka_consumer(db))
         yield
 
-        print("Shutting down...")
-
 
 app = FastAPI(lifespan=lifespan)
 

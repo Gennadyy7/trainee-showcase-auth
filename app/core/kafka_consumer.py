@@ -59,7 +59,6 @@ async def start_kafka_consumer(db: AsyncSession):
         handler = message_handlers.get(event_type)
 
         if not handler:
-            print(f"Unknown event type: {event_type}")
             return
 
         await handler(message)

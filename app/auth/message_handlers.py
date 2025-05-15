@@ -41,7 +41,6 @@ def kafka_message_handler(topic: str):
                     "event_type": f"{message.get('event_type', '').upper()}_ERROR",
                     "error": exc.detail,
                 }
-                print(f"Ошибка обработки сообщения: {exc.detail}")
                 await send_message(topic=topic, message=error_message)
             except Exception as e:
                 message = kwargs.get("message", args[0] if args else {})
@@ -49,7 +48,6 @@ def kafka_message_handler(topic: str):
                     "event_type": f"{message.get('event_type', '').upper()}_ERROR",
                     "error": str(e),
                 }
-                print(f"Неожиданная ошибка: {str(e)}")
                 await send_message(topic=topic, message=error_message)
 
         return wrapper
@@ -62,7 +60,6 @@ async def handle_user_creation_request(message: dict, db: AsyncSession):
     """
     Handle the creation of a new user based on the incoming Kafka message.
     """
-    print("AUTH: Сообщение получено:", message)
 
     user_data = UserCreate(
         email=message.get("email"),
@@ -79,7 +76,6 @@ async def handle_user_creation_request(message: dict, db: AsyncSession):
         "avatar_url": user_data.avatar_url,
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено:", user_event)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -87,7 +83,6 @@ async def handle_verify_email_request(message: dict, db: AsyncSession):
     """
     Handle the verification of an email token based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для подтверждения токена:", message)
 
     token = message.get("token")
     if not token:
@@ -107,7 +102,6 @@ async def handle_login_request(message: dict, db: AsyncSession):
     """
     Handle user login based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для авторизации:", message)
 
     credentials = UserLogin(
         email=message.get("email"),
@@ -129,7 +123,6 @@ async def handle_refresh_request(message: dict):
     """
     Handle token refresh based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для обновление токенов:", message)
 
     data = TokenRefreshRequest(refresh_token=message.get("refresh_token"))
 
@@ -146,7 +139,6 @@ async def handle_refresh_request(message: dict):
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
 async def handle_password_reset_request(message: dict, db: AsyncSession):
     """Handle password reset request from Kafka message."""
-    print("AUTH: Получено сообщение для сброса пароля:", message)
     data = EmailRequest(email=message.get("email"))
     await initiate_password_reset(data=data, db=db)
     event = {
@@ -163,7 +155,6 @@ async def handle_password_reset_confirm_request(message: dict, db: AsyncSession)
     """
     Handle password reset confirmation based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для подтверждения сброса пароля:", message)
     data = PasswordResetConfirm(
         token=message.get("token"),
         new_password=message.get("new_password"),
@@ -181,7 +172,6 @@ async def handle_resend_verification_request(message: dict, db: AsyncSession):
     """
     Handle resending verification email based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для повторной отправки письма верификации:", message)
     data = EmailRequest(email=message.get("email"))
     await resend_verification_email(data=data, db=db)
     event = {
@@ -196,7 +186,6 @@ async def handle_authentication_request(message: dict, db: AsyncSession):
     """
     Handle user authentication based on the incoming Kafka message.
     """
-    print("AUTH: Получено сообщение для аутентификации:", message)
     data = AuthenticationRequest(token=message.get("token"))
     user = await get_current_user(data=data, db=db)
     event = {

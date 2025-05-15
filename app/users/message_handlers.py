@@ -25,7 +25,6 @@ async def handle_get_user_request(message: dict, db: AsyncSession):
     Handles the 'GET_USER' request from Kafka, retrieves user data by ID,
     and sends a 'GET_USER_COMPLETED' event back to Kafka with the user information.
     """
-    print("AUTH: Сообщение получено:", message)
 
     data = UserIDRequest(id=message.get("user_id"))
 
@@ -37,7 +36,6 @@ async def handle_get_user_request(message: dict, db: AsyncSession):
         "event_type": "GET_USER_COMPLETED",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено:", user_event)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -46,7 +44,6 @@ async def handle_get_users_request(message: dict, db: AsyncSession):
     Handles the 'GET_USERS' request from Kafka, retrieves a paginated list of users
     based on query parameters, and sends a 'GET_USERS_COMPLETED' event back to Kafka.
     """
-    print("AUTH: Получено сообщение для получения пользователей:", message)
     username = message.get("username")
     is_active = message.get("is_active")
     is_superuser = message.get("is_superuser")
@@ -83,7 +80,6 @@ async def handle_get_users_request(message: dict, db: AsyncSession):
     }
 
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено:", user_event)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -92,7 +88,6 @@ async def handle_update_user_request(message: dict, db: AsyncSession):
     Handles the 'UPDATE_USER' request from Kafka, updates user data by ID,
     and sends an 'UPDATE_USER_COMPLETED' event back to Kafka with the updated user information.
     """
-    print("AUTH: Сообщение получено для обновления пользователя:", message)
     data = UserUpdate(
         id=message.get("user_id"),
         username=message.get("username"),
@@ -103,7 +98,6 @@ async def handle_update_user_request(message: dict, db: AsyncSession):
         "event_type": "UPDATE_USER_COMPLETED",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено после обновления пользователя:", user_event)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
@@ -112,7 +106,6 @@ async def handle_delete_user_request(message: dict, db: AsyncSession):
     Handles the 'DELETE_USER' request from Kafka, deletes the user by ID,
     and sends a 'DELETE_USER_COMPLETED' event back to Kafka.
     """
-    print("AUTH: Сообщение получено для удаление пользователя:", message)
     data = UserIDRequest(
         id=message.get("user_id"),
     )
@@ -122,4 +115,3 @@ async def handle_delete_user_request(message: dict, db: AsyncSession):
         "event_type": "DELETE_USER_COMPLETED",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
-    print("AUTH: Сообщение отправлено после удаления пользователя:", user_event)

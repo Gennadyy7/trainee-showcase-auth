@@ -68,11 +68,10 @@ async def consume_messages(topic: str, message_handler: Callable):
                 message_data = message.value
                 request_id = message_data.get("request_id")
                 if not request_id:
-                    print("Skipping message without request_id:", message_data)
                     continue
                 token = current_request_id.set(request_id)
                 await message_handler(message_data)
                 current_request_id.reset(token)
 
-            except Exception as e:
-                print(f"Error processing message: {e}")
+            except Exception:
+                pass

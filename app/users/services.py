@@ -19,7 +19,6 @@ async def get_user_by_id(data: UserIDRequest, db: AsyncSession = Depends(get_db)
     Raises an HTTP 400 error if the user is not found or is inactive.
     """
     user_id = data.id
-    print("AUTH: Обрабатывается get_user_by_id для такого id:", user_id)
     user = await db.get(User, user_id)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
@@ -66,7 +65,6 @@ async def update_user_by_id(
 ):
     """Update the currently authenticated user's details, such as password or username."""
     user_id = data.id
-    print("AUTH: Обрабатывается update_user_by_id для такого id:", user_id)
     user = await db.get(User, user_id)
     changes_made = False
     if data.username:
@@ -84,7 +82,6 @@ async def delete_user_by_id(
 ):
     """Deletes a user by their ID from the database and commits the transaction."""
     user_id = data.id
-    print("AUTH: Обрабатывается delete_user_by_id для такого id:", user_id)
     user = await db.get(User, user_id)
     await db.delete(user)
     await db.commit()
