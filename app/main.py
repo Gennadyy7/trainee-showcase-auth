@@ -18,9 +18,12 @@ async def lifespan(app: FastAPI):  # pylint: disable=unused-argument
         yield
 
 
-app = FastAPI(lifespan=lifespan)
-
-# app.include_router(auth_router)
-# app.include_router(users_router)
+app = FastAPI(
+    title="Auth Service",
+    description="An authorization service running over Kafka messages, "
+    "providing functionality for registration, authentication, "
+    "and retrieving user information.",
+    lifespan=lifespan,
+)
 
 add_pagination(app)

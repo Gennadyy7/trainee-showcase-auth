@@ -1,14 +1,14 @@
-import contextvars
 import json
 import uuid
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any, Callable, Optional
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
 from app.core.config import settings
 
-current_request_id = contextvars.ContextVar("current_request_id", default=None)
+current_request_id: ContextVar[Optional[str]] = ContextVar("current_request_id", default=None)
 
 
 @asynccontextmanager
