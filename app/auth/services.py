@@ -171,7 +171,6 @@ async def initiate_password_reset(
         await db.commit()
 
         reset_link = f"{settings.CORE_SERVICE_URL}{settings.PASSWORD_RESET_CONFIRM_PATH}{token}/"
-        # background_tasks.add_task(send_password_reset_email, user.email, reset_link)
         asyncio.create_task(send_password_reset_email(user.email, reset_link))
     else:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found or inactive")
