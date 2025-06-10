@@ -46,6 +46,7 @@ pytest-cov = "^6.0.0"
 isort = "^6.0.1"
 black = "^25.1.0"
 pytest-mock = "^3.14.1"
+freezegun = "^1.5.2"
 
 [tool.poetry.requires-plugins]
 poetry-plugin-export = ">=1.8"
@@ -64,7 +65,7 @@ strict = false
 
 [tool.pylint.main]
 
-disable = ["C0114", "E0401", "C0103", "C0115", "R0903", "W0621", "W0718"]
+disable = ["C0114", "E0401", "C0103", "C0115", "R0903", "W0621", "W0718", "R0914"]
 ignore-patterns = [
     ".*migrations/.*\\.py$",
 ]

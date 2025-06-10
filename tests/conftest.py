@@ -4,9 +4,12 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.kafka_consumer import start_kafka_consumer
+
 
 @pytest.fixture
 async def mock_db():
+    """Provides a mock async database session with mocked SQLAlchemy methods."""
     session = AsyncMock(spec=AsyncSession)
 
     session.execute = AsyncMock()
@@ -21,6 +24,7 @@ async def mock_db():
 
 @pytest.fixture
 def mock_redis(mocker):
+    """Provides a mock async Redis client with mocked methods and patches the redis_client."""
     redis = AsyncMock(spec=Redis)
     redis.get = AsyncMock()
     redis.setex = AsyncMock()
@@ -31,15 +35,60 @@ def mock_redis(mocker):
 
 @pytest.fixture
 def mock_kafka(mocker):
-    send_message_mock = AsyncMock()
-    consume_messages_mock = AsyncMock()
-    mocker.patch("app.auth.message_handlers.send_message", send_message_mock)
-    mocker.patch("app.core.kafka_consumer.consume_messages", consume_messages_mock)
-    return send_message_mock, consume_messages_mock
+    """Provides a mock Kafka client with async
+    send/consume methods and patches message handlers."""
+    kafka_mock = MagicMock()
+    kafka_mock.send_message = AsyncMock()
+    kafka_mock.consume_messages = AsyncMock()
+    mocker.patch("app.auth.message_handlers.send_message", kafka_mock.send_message)
+    mocker.patch("app.users.message_handlers.send_message", kafka_mock.send_message)
+    mocker.patch("app.core.kafka_consumer.consume_messages", kafka_mock.consume_messages)
+    return kafka_mock
 
 
 @pytest.fixture
 def mock_ses(mocker):
+    """Provides a mock for email verification service with patched send_verification_email."""
     mock_verify = AsyncMock()
     mocker.patch("app.auth.services.send_verification_email", mock_verify)
     return mock_verify
+
+
+@pytest.fixture
+def mock_auth_services(mocker):
+    """Provides mock authentication services with patched password/token related functions."""
+    services = MagicMock()
+    services.verify_password = mocker.patch("app.auth.services.verify_password")
+    services.create_access_token = mocker.patch("app.auth.services.create_access_token")
+    services.create_refresh_token = mocker.patch(
+        "app.auth.services.create_refresh_token", AsyncMock()
+    )
+    services.get_password_hash = mocker.patch("app.auth.services.get_password_hash")
+    services.decode_token = mocker.patch("app.auth.services.decode_token")
+    services.send_password_reset_email = mocker.patch(
+        "app.auth.services.send_password_reset_email", AsyncMock()
+    )
+    return services
+
+
+@pytest.fixture
+async def run_consumer(mock_db, mock_kafka):
+    """Fixture to simulate running Kafka consumer with message handling for testing."""
+
+    async def _run_consumer(message):
+        async def fake_consume(topic, message_handler):  # pylint: disable=unused-argument
+            await message_handler(message)
+
+        mock_kafka.consume_messages.side_effect = fake_consume
+        await start_kafka_consumer(mock_db)
+        return mock_kafka.send_message
+
+    return _run_consumer
+
+
+@pytest.fixture
+def mock_security_services(mocker):
+    """Provides mock security services with patched token decoding function."""
+    services = MagicMock()
+    services.decode_token = mocker.patch("app.core.security.decode_token")
+    return services
