@@ -68,8 +68,35 @@ jobs:
     runs-on: ubuntu-latest
     name: Run tests
     env:
+      DB_HOST: '${{ secrets.DB_HOST }}'
+      DB_PORT: '${{ secrets.DB_PORT }}'
+      DB_USER: '${{ secrets.DB_USER }}'
+      DB_PASSWORD: '${{ secrets.DB_PASSWORD }}'
+      DB_NAME: '${{ secrets.DB_NAME }}'
+
+      REDIS_HOST: '${{ secrets.REDIS_HOST }}'
+      REDIS_PORT: '${{ secrets.REDIS_PORT }}'
+      REDIS_DB: '${{ secrets.REDIS_DB }}'
+      REDIS_URL: '${{ secrets.REDIS_URL }}'
+
       SECRET_KEY: '${{ secrets.SECRET_KEY }}'
-      DATABASE_URL: 'postgresql+asyncpg://${{ secrets.DB_USER }}:${{ secrets.DB_PASSWORD }}@${{ secrets.DB_HOST }}:${{ secrets.DB_PORT }}/${{ secrets.DB_NAME }}'
+      ACCESS_TOKEN_EXPIRE_MINUTES: '${{ secrets.ACCESS_TOKEN_EXPIRE_MINUTES }}'
+      REFRESH_TOKEN_EXPIRE_DAYS: '${{ secrets.REFRESH_TOKEN_EXPIRE_DAYS }}'
+      EMAIL_TOKEN_EXPIRE_HOURS: '${{ secrets.EMAIL_TOKEN_EXPIRE_HOURS }}'
+
+      CORE_SERVICE_URL: '${{ secrets.CORE_SERVICE_URL }}'
+      TOKEN_VERIFICATION_PATH: '${{ secrets.TOKEN_VERIFICATION_PATH }}'
+      PASSWORD_RESET_CONFIRM_PATH: '${{ secrets.PASSWORD_RESET_CONFIRM_PATH }}'
+
+      AWS_ACCESS_KEY_ID: '${{ secrets.AWS_ACCESS_KEY_ID }}'
+      AWS_SECRET_ACCESS_KEY: '${{ secrets.AWS_SECRET_ACCESS_KEY }}'
+      AWS_REGION: '${{ secrets.AWS_REGION }}'
+      AWS_ENDPOINT_URL: '${{ secrets.AWS_ENDPOINT_URL }}'
+      EMAIL_FROM: '${{ secrets.EMAIL_FROM }}'
+
+      KAFKA_BOOTSTRAP_SERVERS: '${{ secrets.KAFKA_BOOTSTRAP_SERVERS }}'
+      KAFKA_AUTH_TO_CORE_TOPIC: '${{ secrets.KAFKA_AUTH_TO_CORE_TOPIC }}'
+      KAFKA_CORE_TO_AUTH_TOPIC: '${{ secrets.KAFKA_CORE_TO_AUTH_TOPIC }}'
     steps:
       - name: Checkout code
         uses: actions/checkout@v3
