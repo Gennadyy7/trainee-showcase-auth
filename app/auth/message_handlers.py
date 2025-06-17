@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.schemas import (
     AuthenticationRequest,
     EmailRequest,
+    KafkaMessage,
     PasswordResetConfirm,
     TokenRefreshRequest,
     UserCreate,
@@ -25,7 +26,7 @@ from app.core.kafka_client import send_message
 from app.core.security import get_current_user
 
 
-def kafka_message_handler(topic: str):
+def kafka_message_handler(topic: str, catch_exceptions: bool = True):
     """
     Decorator to handle exceptions and send error messages to Kafka.
     """
@@ -34,21 +35,20 @@ def kafka_message_handler(topic: str):
         @wraps(func)
         async def wrapper(*args, **kwargs):
             try:
-                await func(*args, **kwargs)
-            except HTTPException as exc:
-                message = kwargs.get("message", args[0] if args else {})
-                error_message = {
-                    "event_type": f"{message.get('event_type', '').upper()}_ERROR",
-                    "error": exc.detail,
-                }
-                await send_message(topic=topic, message=error_message)
+                return await func(*args, **kwargs)
             except Exception as e:
                 message = kwargs.get("message", args[0] if args else {})
                 error_message = {
                     "event_type": f"{message.get('event_type', '').upper()}_ERROR",
-                    "error": str(e),
+                    "error": (
+                        str(e.detail)  # pylint: disable=no-member
+                        if isinstance(e, HTTPException)
+                        else str(e)
+                    ),
                 }
                 await send_message(topic=topic, message=error_message)
+                if not catch_exceptions:
+                    raise
 
         return wrapper
 
@@ -56,17 +56,12 @@ def kafka_message_handler(topic: str):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_user_creation_request(message: dict, db: AsyncSession):
+async def handle_user_creation_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle the creation of a new user based on the incoming Kafka message.
     """
 
-    user_data = UserCreate(
-        email=message.get("email"),
-        username=message.get("username"),
-        password=message.get("password"),
-        avatar_url=message.get("avatar_url"),
-    )
+    user_data = UserCreate(**message.payload)
 
     user = await register_user(user_data=user_data, db=db)
 
@@ -79,14 +74,12 @@ async def handle_user_creation_request(message: dict, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_verify_email_request(message: dict, db: AsyncSession):
+async def handle_verify_email_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle the verification of an email token based on the incoming Kafka message.
     """
 
-    token = message.get("token")
-    if not token:
-        raise HTTPException(status_code=400, detail="Missing token in message")
+    token = AuthenticationRequest(**message.payload).token
 
     await verify_user_email(token=token, db=db)
 
@@ -98,15 +91,12 @@ async def handle_verify_email_request(message: dict, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_login_request(message: dict, db: AsyncSession):
+async def handle_login_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle user login based on the incoming Kafka message.
     """
 
-    credentials = UserLogin(
-        email=message.get("email"),
-        password=message.get("password"),
-    )
+    credentials = UserLogin(**message.payload)
 
     tokens_data = await service_login(credentials=credentials, db=db)
 
@@ -119,12 +109,12 @@ async def handle_login_request(message: dict, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_refresh_request(message: dict):
+async def handle_refresh_request(message: KafkaMessage):
     """
     Handle token refresh based on the incoming Kafka message.
     """
 
-    data = TokenRefreshRequest(refresh_token=message.get("refresh_token"))
+    data = TokenRefreshRequest(**message.payload)
 
     tokens_data = await service_refresh_token(data=data)
 
@@ -137,9 +127,9 @@ async def handle_refresh_request(message: dict):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_password_reset_request(message: dict, db: AsyncSession):
+async def handle_password_reset_request(message: KafkaMessage, db: AsyncSession):
     """Handle password reset request from Kafka message."""
-    data = EmailRequest(email=message.get("email"))
+    data = EmailRequest(**message.payload)
     await initiate_password_reset(data=data, db=db)
     event = {
         "event_type": "PASSWORD_RESET_INITIATED",
@@ -151,14 +141,11 @@ async def handle_password_reset_request(message: dict, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_password_reset_confirm_request(message: dict, db: AsyncSession):
+async def handle_password_reset_confirm_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle password reset confirmation based on the incoming Kafka message.
     """
-    data = PasswordResetConfirm(
-        token=message.get("token"),
-        new_password=message.get("new_password"),
-    )
+    data = PasswordResetConfirm(**message.payload)
     await reset_password(data=data, db=db)
     event = {
         "event_type": "PASSWORD_RESET_COMPLETED",
@@ -168,11 +155,11 @@ async def handle_password_reset_confirm_request(message: dict, db: AsyncSession)
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_resend_verification_request(message: dict, db: AsyncSession):
+async def handle_resend_verification_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle resending verification email based on the incoming Kafka message.
     """
-    data = EmailRequest(email=message.get("email"))
+    data = EmailRequest(**message.payload)
     await resend_verification_email(data=data, db=db)
     event = {
         "event_type": "RESEND_VERIFICATION_COMPLETED",
@@ -182,11 +169,11 @@ async def handle_resend_verification_request(message: dict, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_authentication_request(message: dict, db: AsyncSession):
+async def handle_authentication_request(message: KafkaMessage, db: AsyncSession):
     """
     Handle user authentication based on the incoming Kafka message.
     """
-    data = AuthenticationRequest(token=message.get("token"))
+    data = AuthenticationRequest(**message.payload)
     user = await get_current_user(data=data, db=db)
     event = {
         "event_type": "AUTHENTICATION_COMPLETED",

@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Annotated, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
 
 class UserCreate(BaseModel):
@@ -54,8 +54,19 @@ class ValidRoles(str, Enum):
     ACTIVE = "is_active"
 
 
-class RolePermissionRequest(BaseModel):
-    role: ValidRoles
+class KafkaMessage(BaseModel):
+    event_type: str
+    request_id: str
+    payload: dict = Field(default_factory=dict)
+
+    @classmethod
+    def parse_raw_message(cls, raw: dict):
+        """A constructor that allows you to get a
+        prepackaged schema instance for messages
+        from kafka from the raw message dictionary."""
+        event_type = raw.pop("event_type")
+        request_id = raw.pop("request_id")
+        return cls(event_type=event_type, request_id=request_id, payload=raw)
 
 
 class AuthenticationRequest(BaseModel):

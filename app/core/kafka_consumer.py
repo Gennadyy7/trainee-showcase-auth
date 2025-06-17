@@ -10,6 +10,7 @@ from app.auth.message_handlers import (
     handle_user_creation_request,
     handle_verify_email_request,
 )
+from app.auth.schemas import KafkaMessage
 from app.core.config import settings
 from app.core.kafka_client import consume_messages
 from app.users.message_handlers import (
@@ -55,13 +56,13 @@ async def start_kafka_consumer(db: AsyncSession):
         """
         Route incoming Kafka messages to the appropriate handler based on event type.
         """
-        event_type = message.get("event_type", "").upper()
-        handler = message_handlers.get(event_type)
+        parsed_message = KafkaMessage.parse_raw_message(message.copy())
+        handler = message_handlers.get(parsed_message.event_type.upper())
 
         if not handler:
             return
 
-        await handler(message)
+        await handler(parsed_message)
 
     await consume_messages(
         topic=settings.KAFKA_CORE_TO_AUTH_TOPIC,
