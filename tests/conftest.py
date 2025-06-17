@@ -71,8 +71,30 @@ def mock_auth_services(mocker):
     return services
 
 
+class AsyncContextManagerMock:
+    """Helper class to mock async context managers."""
+
+    def __init__(self, mock_obj):
+        self.mock_obj = mock_obj
+
+    async def __aenter__(self):
+        return self.mock_obj
+
+    async def __aexit__(self, *args, **kwargs):
+        pass
+
+
 @pytest.fixture
-async def run_consumer(mock_db, mock_kafka):
+def mock_async_session_local(mocker, mock_db):
+    """Fixture to mock AsyncSessionLocal with context manager support."""
+    mock_session_local = MagicMock()
+    mock_session_local.return_value = AsyncContextManagerMock(mock_db)
+    mocker.patch("app.core.kafka_consumer.AsyncSessionLocal", mock_session_local)
+    return mock_session_local
+
+
+@pytest.fixture
+async def run_consumer(mock_async_session_local, mock_kafka):  # pylint: disable=unused-argument
     """Fixture to simulate running Kafka consumer with message handling for testing."""
 
     async def _run_consumer(message):
@@ -80,7 +102,7 @@ async def run_consumer(mock_db, mock_kafka):
             await message_handler(message)
 
         mock_kafka.consume_messages.side_effect = fake_consume
-        await start_kafka_consumer(mock_db)
+        await start_kafka_consumer()
         return mock_kafka.send_message
 
     return _run_consumer
