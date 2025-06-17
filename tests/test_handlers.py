@@ -106,6 +106,7 @@ async def test_login_handler(
     mock_db,
     run_consumer,
     mock_auth_services,
+    mock_pwd_context,  # pylint: disable=unused-argument
 ):
     """Tests user login flow including token generation."""
     email = "test@example.com"

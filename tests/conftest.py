@@ -58,7 +58,7 @@ def mock_ses(mocker):
 def mock_auth_services(mocker):
     """Provides mock authentication services with patched password/token related functions."""
     services = MagicMock()
-    services.verify_password = mocker.patch("app.auth.services.verify_password")
+    # services.verify_password = mocker.patch("app.auth.services.verify_password")
     services.create_access_token = mocker.patch("app.auth.services.create_access_token")
     services.create_refresh_token = mocker.patch(
         "app.auth.services.create_refresh_token", AsyncMock()
@@ -92,3 +92,13 @@ def mock_security_services(mocker):
     services = MagicMock()
     services.decode_token = mocker.patch("app.core.security.decode_token")
     return services
+
+
+@pytest.fixture
+def mock_pwd_context(mocker):
+    """
+    Mocks the password context to control password verification behavior during tests.
+    """
+    pwd_context_mock = MagicMock()
+    pwd_context_mock.verify.return_value = True
+    mocker.patch("app.core.security.pwd_context", pwd_context_mock)

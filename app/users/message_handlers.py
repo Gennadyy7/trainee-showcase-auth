@@ -104,9 +104,9 @@ async def handle_delete_user_request(message: KafkaMessage, db: AsyncSession):
     and sends a 'DELETE_USER_COMPLETED' event back to Kafka.
     """
     message.payload["id"] = message.payload.pop("user_id", None)
-    data = UserIDRequest(**message.payload)
+    request_data = UserIDRequest(**message.payload)
 
-    data = await delete_user_by_id(data=data, db=db)
+    data = await delete_user_by_id(data=request_data, db=db)
     user_event = {
         **data,
         "event_type": EventType.DELETE_USER_COMPLETED,
