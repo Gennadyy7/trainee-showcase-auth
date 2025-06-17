@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.message_handlers import kafka_message_handler
 from app.auth.schemas import (
+    EventType,
     KafkaMessage,
     UserIDRequest,
     UserResponse,
@@ -33,7 +34,7 @@ async def handle_get_user_request(message: KafkaMessage, db: AsyncSession):
 
     user_event = {
         **user_response.model_dump(mode="json"),
-        "event_type": "GET_USER_COMPLETED",
+        "event_type": EventType.GET_USER_COMPLETED,
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
 
@@ -66,7 +67,7 @@ async def handle_get_users_request(message: KafkaMessage, db: AsyncSession):
     paginated_users = await get_users(db=db, params=params)
 
     user_event = {
-        "event_type": "GET_USERS_COMPLETED",
+        "event_type": EventType.GET_USERS_COMPLETED,
         "page": paginated_users.page,
         "size": paginated_users.size,
         "total": paginated_users.total,
@@ -91,7 +92,7 @@ async def handle_update_user_request(message: KafkaMessage, db: AsyncSession):
     user_data = await update_user_by_id(data=data, db=db)
     user_event = {
         **UserResponse.model_validate(user_data).model_dump(mode="json"),
-        "event_type": "UPDATE_USER_COMPLETED",
+        "event_type": EventType.UPDATE_USER_COMPLETED,
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
 
@@ -108,6 +109,6 @@ async def handle_delete_user_request(message: KafkaMessage, db: AsyncSession):
     data = await delete_user_by_id(data=data, db=db)
     user_event = {
         **data,
-        "event_type": "DELETE_USER_COMPLETED",
+        "event_type": EventType.DELETE_USER_COMPLETED,
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)

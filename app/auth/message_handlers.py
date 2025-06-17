@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.schemas import (
     AuthenticationRequest,
     EmailRequest,
+    EventType,
     KafkaMessage,
     PasswordResetConfirm,
     TokenRefreshRequest,
@@ -66,7 +67,7 @@ async def handle_user_creation_request(message: KafkaMessage, db: AsyncSession):
     user = await register_user(user_data=user_data, db=db)
 
     user_event = {
-        "event_type": "USER_CREATED",
+        "event_type": EventType.USER_CREATED,
         "user_id": str(user.id),
         "avatar_url": user_data.avatar_url,
     }
@@ -84,7 +85,7 @@ async def handle_verify_email_request(message: KafkaMessage, db: AsyncSession):
     await verify_user_email(token=token, db=db)
 
     event = {
-        "event_type": "USER_EMAIL_VERIFIED",
+        "event_type": EventType.USER_EMAIL_VERIFIED,
         "detail": "The user's mail has been verified successfully.",
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
@@ -101,7 +102,7 @@ async def handle_login_request(message: KafkaMessage, db: AsyncSession):
     tokens_data = await service_login(credentials=credentials, db=db)
 
     event = {
-        "event_type": "USER_AUTHORIZATION_SUCCESSFUL",
+        "event_type": EventType.USER_AUTHORIZATION_SUCCESSFUL,
         "detail": "User authorization was successful.",
         **tokens_data,
     }
@@ -119,7 +120,7 @@ async def handle_refresh_request(message: KafkaMessage):
     tokens_data = await service_refresh_token(data=data)
 
     event = {
-        "event_type": "TOKEN_REFRESH_SUCCESSFUL",
+        "event_type": EventType.TOKEN_REFRESH_SUCCESSFUL,
         "detail": "User token refreshing was successful.",
         **tokens_data,
     }
@@ -132,7 +133,7 @@ async def handle_password_reset_request(message: KafkaMessage, db: AsyncSession)
     data = EmailRequest(**message.payload)
     await initiate_password_reset(data=data, db=db)
     event = {
-        "event_type": "PASSWORD_RESET_INITIATED",
+        "event_type": EventType.PASSWORD_RESET_INITIATED,
         "detail": (
             "The token for resetting the user password has been generated and sent to the mail."
         ),
@@ -148,7 +149,7 @@ async def handle_password_reset_confirm_request(message: KafkaMessage, db: Async
     data = PasswordResetConfirm(**message.payload)
     await reset_password(data=data, db=db)
     event = {
-        "event_type": "PASSWORD_RESET_COMPLETED",
+        "event_type": EventType.PASSWORD_RESET_COMPLETED,
         "detail": ("The user's password has been successfully changed."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
@@ -162,7 +163,7 @@ async def handle_resend_verification_request(message: KafkaMessage, db: AsyncSes
     data = EmailRequest(**message.payload)
     await resend_verification_email(data=data, db=db)
     event = {
-        "event_type": "RESEND_VERIFICATION_COMPLETED",
+        "event_type": EventType.RESEND_VERIFICATION_COMPLETED,
         "detail": ("Re-sending the verification email was successful."),
     }
     await send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=event)
@@ -176,7 +177,7 @@ async def handle_authentication_request(message: KafkaMessage, db: AsyncSession)
     data = AuthenticationRequest(**message.payload)
     user = await get_current_user(data=data, db=db)
     event = {
-        "event_type": "AUTHENTICATION_COMPLETED",
+        "event_type": EventType.AUTHENTICATION_COMPLETED,
         "user_id": str(user.id),
         "is_superuser": user.is_superuser,
         "detail": ("The user has successfully authenticated."),
