@@ -5,11 +5,9 @@ import jwt
 import pytest
 from freezegun import freeze_time
 
+from app.core.config import settings
 from app.core.security import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
     ALGORITHM,
-    REFRESH_TOKEN_EXPIRE_DAYS,
-    SECRET_KEY,
     create_access_token,
     create_refresh_token,
 )
@@ -23,16 +21,16 @@ async def test_create_access_token():
 
     token = create_access_token(test_data)
 
-    decoded = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
     assert decoded["sub"] == "test-user-id"
     assert decoded["token_type"] == "access"
 
-    expected_exp = int(datetime.now(UTC).timestamp() + ACCESS_TOKEN_EXPIRE_MINUTES * 60)
+    expected_exp = int(datetime.now(UTC).timestamp() + settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
     assert decoded["exp"] == expected_exp
 
     custom_delta = timedelta(hours=2)
     token = create_access_token(test_data, expires_delta=custom_delta)
-    decoded = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
     expected_exp_custom = int(datetime.now(UTC).timestamp()) + int(custom_delta.total_seconds())
     assert decoded["exp"] == expected_exp_custom
 
@@ -48,16 +46,16 @@ async def test_create_refresh_token(mocker):
 
     token = await create_refresh_token(test_data)
 
-    decoded = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
     assert decoded["sub"] == "test-user-id"
     assert decoded["token_type"] == "refresh"
 
-    expected_exp = int(datetime.now(UTC).timestamp() + REFRESH_TOKEN_EXPIRE_DAYS * 86400)
+    expected_exp = int(datetime.now(UTC).timestamp() + settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400)
     assert decoded["exp"] == expected_exp
 
     mock_redis.setex.assert_awaited_once_with(
         name="refresh_token:test-user-id",
-        time=timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        time=timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
         value=token,
     )
 
@@ -65,7 +63,7 @@ async def test_create_refresh_token(mocker):
     mock_redis.reset_mock()
     token = await create_refresh_token(test_data, expires_delta=custom_delta)
 
-    decoded = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    decoded = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
     expected_exp_custom = int(datetime.now(UTC).timestamp()) + int(custom_delta.total_seconds())
     assert decoded["exp"] == expected_exp_custom
 
