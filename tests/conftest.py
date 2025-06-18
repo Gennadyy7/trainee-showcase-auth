@@ -98,7 +98,7 @@ async def run_consumer(mock_async_session_local, mock_kafka):  # pylint: disable
     """Fixture to simulate running Kafka consumer with message handling for testing."""
 
     async def _run_consumer(message):
-        async def fake_consume(topic, message_handler):  # pylint: disable=unused-argument
+        async def fake_consume(message_handler):
             await message_handler(message)
 
         mock_kafka.consume_messages.side_effect = fake_consume

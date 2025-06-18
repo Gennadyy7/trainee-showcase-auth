@@ -9,7 +9,6 @@ from app.auth.message_handlers import (
     handle_verify_email_request,
 )
 from app.auth.schemas import KafkaMessage
-from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.kafka_client import consume_messages
 from app.users.message_handlers import (
@@ -66,6 +65,5 @@ async def start_kafka_consumer():
                 await handler(parsed_message, db)
 
     await consume_messages(
-        topic=settings.KAFKA_CORE_TO_AUTH_TOPIC,
         message_handler=message_router,
     )

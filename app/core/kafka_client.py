@@ -1,50 +1,26 @@
-import json
 import uuid
-from contextlib import asynccontextmanager
 from contextvars import ContextVar
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
-from app.core.config import settings
+from app.core.kafka_state import consumer, producer
 
 current_request_id: ContextVar[Optional[str]] = ContextVar("current_request_id", default=None)
 
 
-@asynccontextmanager
-async def get_kafka_producer():
-    """Async context manager for creating and managing a Kafka producer instance."""
-    producer = AIOKafkaProducer(
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-        value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-    )
-    try:
-        await producer.start()
-        yield producer
-    finally:
-        await producer.stop()
+async def get_kafka_producer() -> AIOKafkaProducer:
+    """Get the initialized Kafka producer instance."""
+    if producer is None:
+        raise RuntimeError("Kafka producer not initialized")
+    return producer
 
 
-@asynccontextmanager
-async def get_kafka_consumer(
-    topic: str,
-    group_id: Optional[str] = None,
-    value_deserializer: Callable[[bytes], Any] = lambda v: json.loads(v.decode("utf-8")),
-):
-    """Async context manager for creating and managing a Kafka consumer instance."""
-    consumer = AIOKafkaConsumer(
-        topic,
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-        group_id=group_id,
-        auto_offset_reset="earliest",
-        enable_auto_commit=True,
-        value_deserializer=value_deserializer,
-    )
-    try:
-        await consumer.start()
-        yield consumer
-    finally:
-        await consumer.stop()
+async def get_kafka_consumer() -> AIOKafkaConsumer:
+    """Get the initialized Kafka consumer instance."""
+    if consumer is None:
+        raise RuntimeError("Kafka consumer not initialized")
+    return consumer
 
 
 async def send_message(topic: str, message: dict):
@@ -56,22 +32,22 @@ async def send_message(topic: str, message: dict):
         **message,
         "request_id": request_id,
     }
-    async with get_kafka_producer() as producer:
-        await producer.send_and_wait(topic, message_with_id)
+    p = await get_kafka_producer()
+    await p.send_and_wait(topic, message_with_id)
 
 
-async def consume_messages(topic: str, message_handler: Callable):
+async def consume_messages(message_handler: Callable):
     """Continuously consume messages from a Kafka topic."""
-    async with get_kafka_consumer(topic) as consumer:
-        async for message in consumer:
-            try:
-                message_data = message.value
-                request_id = message_data.get("request_id")
-                if not request_id:
-                    continue
-                token = current_request_id.set(request_id)
-                await message_handler(message_data)
-                current_request_id.reset(token)
+    c = await get_kafka_consumer()
+    async for message in c:
+        try:
+            message_data = message.value
+            request_id = message_data.get("request_id")
+            if not request_id:
+                continue
+            token = current_request_id.set(request_id)
+            await message_handler(message_data)
+            current_request_id.reset(token)
 
-            except Exception:
-                pass
+        except Exception:
+            pass
