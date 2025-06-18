@@ -110,7 +110,7 @@ async def handle_login_request(message: KafkaMessage, db: AsyncSession):
 
 
 @kafka_message_handler(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC)
-async def handle_refresh_request(message: KafkaMessage):
+async def handle_refresh_request(message: KafkaMessage, _: AsyncSession):
     """
     Handle token refresh based on the incoming Kafka message.
     """
