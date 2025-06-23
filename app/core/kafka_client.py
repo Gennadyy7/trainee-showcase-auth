@@ -4,23 +4,23 @@ from typing import Callable, Optional
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
-from app.core.kafka_state import consumer, producer
+from app.core import kafka_state
 
 current_request_id: ContextVar[Optional[str]] = ContextVar("current_request_id", default=None)
 
 
 async def get_kafka_producer() -> AIOKafkaProducer:
     """Get the initialized Kafka producer instance."""
-    if producer is None:
+    if not kafka_state.producer:
         raise RuntimeError("Kafka producer not initialized")
-    return producer
+    return kafka_state.producer
 
 
 async def get_kafka_consumer() -> AIOKafkaConsumer:
     """Get the initialized Kafka consumer instance."""
-    if consumer is None:
+    if not kafka_state.consumer:
         raise RuntimeError("Kafka consumer not initialized")
-    return consumer
+    return kafka_state.consumer
 
 
 async def send_message(topic: str, message: dict):

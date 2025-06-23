@@ -39,8 +39,12 @@ def kafka_message_handler(topic: str, catch_exceptions: bool = True):
                 return await func(*args, **kwargs)
             except Exception as e:
                 message = kwargs.get("message", args[0] if args else {})
+                if hasattr(message, "dict"):
+                    message_dict = message.dict()
+                else:
+                    message_dict = message or {}
                 error_message = {
-                    "event_type": f"{message.get('event_type', '').upper()}_ERROR",
+                    "event_type": f"{message_dict.get('event_type', '').upper()}_ERROR",
                     "error": (
                         str(e.detail)  # pylint: disable=no-member
                         if isinstance(e, HTTPException)
