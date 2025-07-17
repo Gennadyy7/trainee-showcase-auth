@@ -37,14 +37,14 @@ class UserRepository(BaseRepository):
         return user
 
     @staticmethod
-    async def update_last_login(db: AsyncSession, user: User) -> None:
+    async def update_last_login(_db: AsyncSession, user: User) -> None:
         """
         Update the last login timestamp for the specified user.
         """
         user.last_login = datetime.now(UTC)
 
     @staticmethod
-    async def activate_user(db: AsyncSession, user: User) -> None:
+    async def activate_user(_db: AsyncSession, user: User) -> None:
         """
         Activate the specified user account and set confirmation timestamp.
         """
@@ -52,7 +52,9 @@ class UserRepository(BaseRepository):
         user.confirmed_at = datetime.now(UTC)
 
     @staticmethod
-    async def authenticate(db: AsyncSession, email: str, password: str) -> tuple[User | None, str | None]:
+    async def authenticate(
+        db: AsyncSession, email: str, password: str
+    ) -> tuple[User | None, str | None]:
         """
         Authenticate a user by email and password. Returns the user and error message (if any).
         """
@@ -87,7 +89,7 @@ class UserRepository(BaseRepository):
         return user if user and user.is_active else None
 
     @staticmethod
-    async def update_password(db: AsyncSession, user: User, new_password_hash: str) -> None:
+    async def update_password(_db: AsyncSession, user: User, new_password_hash: str) -> None:
         """
         Update the password hash of the specified user.
         """

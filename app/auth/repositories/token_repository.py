@@ -38,7 +38,9 @@ class TokenRepository(BaseRepository):
         await db.delete(token)
 
     @staticmethod
-    async def create_password_reset_token(db: AsyncSession, user_id: str, expire_hours: int = 24) -> str:
+    async def create_password_reset_token(
+        db: AsyncSession, user_id: str, expire_hours: int = 24
+    ) -> str:
         """
         Create and return a password reset token for the given user.
         """
