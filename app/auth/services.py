@@ -32,20 +32,18 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """Register a new user, create an email confirmation token, and send a verification email."""
-    user_repo = UserRepository(db)
-    token_repo = TokenRepository(db)
-
-    if await user_repo.get_by_email(user_data.email):
+    if await UserRepository.get_by_email(db, user_data.email):
         raise HTTPException(HTTP_400_BAD_REQUEST, "Email is already registered")
 
-    user = await user_repo.create(
+    user = await UserRepository.create(
+        db,
         email=user_data.email,
         username=user_data.username,
         password_hash=get_password_hash(user_data.password),
     )
 
-    token = await token_repo.create_email_token(
-        user_id=user.id, expire_hours=settings.EMAIL_TOKEN_EXPIRE_HOURS
+    token = await TokenRepository.create_email_token(
+        db, user_id=user.id, expire_hours=settings.EMAIL_TOKEN_EXPIRE_HOURS
     )
 
     verification_link = f"{settings.CORE_SERVICE_URL}{settings.TOKEN_VERIFICATION_PATH}{token}/"
@@ -56,22 +54,19 @@ async def register_user(
 
 async def verify_user_email(token: str, db: AsyncSession = Depends(get_db)):
     """Verify a user's email using the provided token and activate the user account."""
-    token_repo = TokenRepository(db)
-    user_repo = UserRepository(db)
-
-    confirmation_token = await token_repo.get_email_token(token)
+    confirmation_token = await TokenRepository.get_email_token(db, token)
     if not confirmation_token:
         raise HTTPException(HTTP_400_BAD_REQUEST, "Invalid token")
 
     if confirmation_token.expires_at < datetime.now(UTC):
         raise HTTPException(HTTP_400_BAD_REQUEST, "The token has expired")
 
-    user = await user_repo.get_by_id(confirmation_token.user_id)
+    user = await UserRepository.get_by_id(db, confirmation_token.user_id)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
 
-    await user_repo.activate_user(user)
-    await token_repo.delete_token(confirmation_token)
+    await UserRepository.activate_user(db, user)
+    await TokenRepository.delete_token(db, confirmation_token)
 
 
 async def service_login(
@@ -79,9 +74,8 @@ async def service_login(
     db: AsyncSession = Depends(get_db),
 ):
     """Authenticate a user and generate access and refresh tokens."""
-    user_repo = UserRepository(db)
-    user, error = await user_repo.authenticate(
-        email=credentials.email, password=credentials.password
+    user, error = await UserRepository.authenticate(
+        db, email=credentials.email, password=credentials.password
     )
 
     if error or not user:
@@ -92,26 +86,6 @@ async def service_login(
         "refresh_token": await create_refresh_token({"sub": str(user.id)}),
         "token_type": "bearer",
     }
-
-
-# async def authenticate_user(db: AsyncSession, email: str, password: str) -> Optional[User]:
-#     """Authenticate a user by email and password, returning the user if valid."""
-#     result = await db.execute(select(User).where(User.email == email))
-#     user = result.scalars().first()
-#
-#     if not user:
-#         raise HTTPException(status_code=HTTP_401_UNAUTHORIZED, detail="User not found")
-#
-#     if not user.is_active:
-#         raise HTTPException(
-#             status_code=HTTP_401_UNAUTHORIZED, detail="User is inactive (verify the user)"
-#         )
-#
-#     if user and verify_password(password, user.password_hash):
-#         user.last_login = datetime.now(UTC)
-#         await db.commit()
-#         return user
-#     return None
 
 
 async def service_refresh_token(data: TokenRefreshRequest):
@@ -143,14 +117,11 @@ async def initiate_password_reset(
     db: AsyncSession = Depends(get_db),
 ):
     """Initiate a password reset process by generating a token and sending a reset email."""
-    token_repo = TokenRepository(db)
-    user_repo = UserRepository(db)
-
-    user = await user_repo.get_active_user_by_email(data.email)
+    user = await UserRepository.get_active_user_by_email(db, data.email)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found or inactive")
 
-    token = await token_repo.create_password_reset_token(user.id)
+    token = await TokenRepository.create_password_reset_token(db, user.id)
     reset_link = f"{settings.CORE_SERVICE_URL}{settings.PASSWORD_RESET_CONFIRM_PATH}{token}/"
 
     asyncio.create_task(send_password_reset_email(user.email, reset_link))
@@ -158,38 +129,32 @@ async def initiate_password_reset(
 
 async def reset_password(data: PasswordResetConfirm, db: AsyncSession = Depends(get_db)):
     """Reset a user's password using a valid password reset token."""
-    token_repo = TokenRepository(db)
-    user_repo = UserRepository(db)
-
-    reset_token = await token_repo.get_password_reset_token(data.token)
+    reset_token = await TokenRepository.get_password_reset_token(db, data.token)
     if not reset_token:
         raise HTTPException(HTTP_400_BAD_REQUEST, "Invalid token")
 
     if reset_token.expires_at < datetime.now(UTC):
         raise HTTPException(HTTP_400_BAD_REQUEST, "Token expired")
 
-    user = await user_repo.get_by_id(reset_token.user_id)
+    user = await UserRepository.get_by_id(db, reset_token.user_id)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
 
-    await user_repo.update_password(user, get_password_hash(data.new_password))
-    await token_repo.delete_password_reset_token(reset_token)
+    await UserRepository.update_password(db, user, get_password_hash(data.new_password))
+    await TokenRepository.delete_password_reset_token(db, reset_token)
 
 
 async def resend_verification_email(data: EmailRequest, db: AsyncSession = Depends(get_db)):
     """Resend verification token and delete the old token."""
-    token_repo = TokenRepository(db)
-    user_repo = UserRepository(db)
-
-    user = await user_repo.get_by_email(data.email)
+    user = await UserRepository.get_by_email(db, data.email)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
     if user.is_active:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User already confirmed")
 
-    await token_repo.delete_user_confirmation_tokens(user.id)
-    token = await token_repo.create_email_token(
-        user_id=user.id, expire_hours=settings.EMAIL_TOKEN_EXPIRE_HOURS
+    await TokenRepository.delete_user_confirmation_tokens(db, user.id)
+    token = await TokenRepository.create_email_token(
+        db, user_id=user.id, expire_hours=settings.EMAIL_TOKEN_EXPIRE_HOURS
     )
 
     verification_link = f"{settings.CORE_SERVICE_URL}{settings.TOKEN_VERIFICATION_PATH}{token}/"

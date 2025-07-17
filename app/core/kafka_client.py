@@ -32,14 +32,14 @@ async def send_message(topic: str, message: dict):
         **message,
         "request_id": request_id,
     }
-    p = await get_kafka_producer()
-    await p.send_and_wait(topic, message_with_id)
+    producer = await get_kafka_producer()
+    await producer.send_and_wait(topic, message_with_id)
 
 
 async def consume_messages(message_handler: Callable):
     """Continuously consume messages from a Kafka topic."""
-    c = await get_kafka_consumer()
-    async for message in c:
+    consumer = await get_kafka_consumer()
+    async for message in consumer:
         try:
             message_data = message.value
             request_id = message_data.get("request_id")

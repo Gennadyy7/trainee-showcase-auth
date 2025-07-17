@@ -33,7 +33,6 @@ async def test_user_creation_handler(
 
     mock_db.execute.assert_awaited()
     assert mock_db.add.call_count >= 1
-    mock_db.commit.assert_awaited()
     mock_db.refresh.assert_awaited()
 
     assert mock_ses.call_count == 1
@@ -90,7 +89,6 @@ async def test_verify_email_handler(
     assert user_mock.is_active is True
     assert user_mock.confirmed_at is not None
     mock_db.delete.assert_awaited_once_with(confirmation_token_mock)
-    mock_db.commit.assert_awaited()
 
     send_message_mock.assert_awaited_once_with(
         topic=settings.KAFKA_AUTH_TO_CORE_TOPIC,
@@ -142,7 +140,6 @@ async def test_login_handler(
 
     assert user_mock.last_login is not None
     assert (datetime.now(timezone.utc) - user_mock.last_login).total_seconds() < 1
-    mock_db.commit.assert_awaited()
 
     mock_auth_services.create_access_token.assert_called_once_with({"sub": user_id})
     mock_auth_services.create_refresh_token.assert_awaited_once_with({"sub": user_id})
@@ -238,8 +235,6 @@ async def test_password_reset_handler(
     assert UUID(added_token.token)
     assert added_token.user_id == user_id
 
-    mock_db.commit.assert_awaited()
-
     mock_auth_services.send_password_reset_email.assert_called_once_with(email, mock.ANY)
 
     send_message_mock.assert_awaited_once_with(
@@ -296,7 +291,6 @@ async def test_password_reset_confirm_handler(
     assert user_mock.password_hash == "hashed_new_password"
 
     mock_db.delete.assert_awaited_once_with(reset_token_mock)
-    mock_db.commit.assert_awaited()
 
     send_message_mock.assert_awaited_once_with(
         topic=settings.KAFKA_AUTH_TO_CORE_TOPIC,
@@ -348,8 +342,6 @@ async def test_resend_verification_handler(
     assert isinstance(added_token, EmailConfirmationToken)
     assert added_token.user_id == user_id
     assert UUID(added_token.token)
-
-    mock_db.commit.assert_awaited()
 
     mock_ses.assert_called_once()
     sent_email, sent_link = mock_ses.call_args[0]
@@ -541,8 +533,6 @@ async def test_update_user_handler(mock_db, run_consumer):
     mock_db.get.assert_awaited_once_with(User, UUID(user_id))
 
     assert user_mock.username == new_username
-    mock_db.commit.assert_awaited()
-    mock_db.refresh.assert_awaited_once_with(user_mock)
 
     send_message_mock.assert_awaited_once_with(
         topic=settings.KAFKA_AUTH_TO_CORE_TOPIC,
@@ -581,7 +571,6 @@ async def test_delete_user_handler(mock_db, run_consumer):
     mock_db.get.assert_awaited_once_with(User, UUID(user_id))
 
     mock_db.delete.assert_awaited_once_with(user_mock)
-    mock_db.commit.assert_awaited()
 
     send_message_mock.assert_awaited_once_with(
         topic=settings.KAFKA_AUTH_TO_CORE_TOPIC,

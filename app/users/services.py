@@ -18,9 +18,7 @@ async def get_user_by_id(data: UserIDRequest, db: AsyncSession = Depends(get_db)
     Retrieves a user by their ID from the database.
     Raises an HTTP 400 error if the user is not found or is inactive.
     """
-    user_repo = UserRepository(db)
-
-    user = await user_repo.get_active_user_by_id(data.id)
+    user = await UserRepository.get_active_user_by_id(db, data.id)
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found or inactive")
     return user
@@ -34,9 +32,8 @@ async def get_users(
     Retrieves a paginated list of users from the database based on query parameters.
     Supports filtering by username, active status, superuser status, and sorting.
     """
-    user_repo = UserRepository(db)
-
-    items = await user_repo.get_users_with_filters(
+    items = await UserRepository.get_users_with_filters(
+        db,
         username=params.username,
         is_active=params.is_active,
         is_superuser=params.is_superuser,
@@ -50,11 +47,9 @@ async def get_users(
 async def update_user_by_id(
     data: UserUpdate,
     db: AsyncSession = Depends(get_db),
-) -> User:
+) -> type[User]:
     """Update the currently authenticated user's details, such as password or username."""
-    user_repo = UserRepository(db)
-
-    user = await user_repo.update_user(user_id=data.id, username=data.username)
+    user = await UserRepository.update_user(db, user_id=data.id, username=data.username)
 
     if not user:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
@@ -65,10 +60,8 @@ async def delete_user_by_id(
     data: UserIDRequest,
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Deletes a user by their ID from the database and commits the transaction."""
-    user_repo = UserRepository(db)
-
-    success = await user_repo.delete_user(user_id=data.id)
+    """Deletes a user by their ID from the database."""
+    success = await UserRepository.delete_user(db, user_id=data.id)
     if not success:
         raise HTTPException(HTTP_400_BAD_REQUEST, "User not found")
 

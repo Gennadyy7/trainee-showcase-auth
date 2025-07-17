@@ -58,7 +58,6 @@ def mock_ses(mocker):
 def mock_auth_services(mocker):
     """Provides mock authentication services with patched password/token related functions."""
     services = MagicMock()
-    # services.verify_password = mocker.patch("app.auth.services.verify_password")
     services.create_access_token = mocker.patch("app.auth.services.create_access_token")
     services.create_refresh_token = mocker.patch(
         "app.auth.services.create_refresh_token", AsyncMock()
