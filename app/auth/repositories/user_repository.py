@@ -6,11 +6,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio.session import AsyncSession
 
 from app.auth.models import User
-from app.core.repository import BaseRepository
 from app.core.security import verify_password
 
 
-class UserRepository(BaseRepository):
+class UserRepository:
     @staticmethod
     async def get_by_id(db: AsyncSession, user_id) -> User | None:
         """

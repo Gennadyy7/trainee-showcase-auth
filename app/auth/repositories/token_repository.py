@@ -5,10 +5,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio.session import AsyncSession
 
 from app.auth.models import EmailConfirmationToken, PasswordResetToken
-from app.core.repository import BaseRepository
 
 
-class TokenRepository(BaseRepository):
+class TokenRepository:
     @staticmethod
     async def create_email_token(db: AsyncSession, user_id: str, expire_hours: int) -> str:
         """
