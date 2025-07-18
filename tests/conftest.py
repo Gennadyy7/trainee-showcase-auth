@@ -4,6 +4,7 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.kafka_client import KafkaClient
 from app.core.kafka_consumer import start_kafka_consumer
 
 
@@ -11,14 +12,12 @@ from app.core.kafka_consumer import start_kafka_consumer
 async def mock_db():
     """Provides a mock async database session with mocked SQLAlchemy methods."""
     session = AsyncMock(spec=AsyncSession)
-
     session.execute = AsyncMock()
     session.get = AsyncMock()
     session.add = MagicMock()
     session.delete = AsyncMock()
     session.commit = AsyncMock()
     session.refresh = AsyncMock()
-
     return session
 
 
@@ -34,15 +33,12 @@ def mock_redis(mocker):
 
 
 @pytest.fixture
-def mock_kafka(mocker):
-    """Provides a mock Kafka client with async
-    send/consume methods and patches message handlers."""
-    kafka_mock = MagicMock()
+def mock_kafka():
+    """Provides a mock KafkaClient with
+    async send_message and consume_messages methods."""
+    kafka_mock = AsyncMock(spec=KafkaClient)
     kafka_mock.send_message = AsyncMock()
     kafka_mock.consume_messages = AsyncMock()
-    mocker.patch("app.auth.message_handlers.send_message", kafka_mock.send_message)
-    mocker.patch("app.users.message_handlers.send_message", kafka_mock.send_message)
-    mocker.patch("app.core.kafka_consumer.consume_messages", kafka_mock.consume_messages)
     return kafka_mock
 
 
@@ -101,7 +97,7 @@ async def run_consumer(mock_async_session_local, mock_kafka):  # pylint: disable
             await message_handler(message)
 
         mock_kafka.consume_messages.side_effect = fake_consume
-        await start_kafka_consumer()
+        await start_kafka_consumer(mock_kafka)
         return mock_kafka.send_message
 
     return _run_consumer

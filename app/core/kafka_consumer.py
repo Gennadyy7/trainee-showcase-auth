@@ -10,7 +10,7 @@ from app.auth.message_handlers import (
 )
 from app.auth.schemas import KafkaMessage
 from app.core.database import AsyncSessionLocal
-from app.core.kafka_client import consume_messages
+from app.core.kafka_client import KafkaClient
 from app.users.message_handlers import (
     handle_delete_user_request,
     handle_get_user_request,
@@ -35,6 +35,10 @@ class KafkaMessageRouter:
         "DELETE_USER_REQUEST": handle_delete_user_request,
     }
 
+    def __init__(self, kafka_client: KafkaClient):
+        """Initialize KafkaMessageRouter with Kafka client."""
+        self.kafka_client = kafka_client
+
     async def message_router(self, message: dict):
         """
         Route incoming Kafka messages to the appropriate handler based on event type.
@@ -43,12 +47,12 @@ class KafkaMessageRouter:
             parsed_message = KafkaMessage.parse_raw_message(message.copy())
             handler = self._HANDLERS.get(parsed_message.event_type.upper())
             if handler:
-                await handler(parsed_message, db)
+                await handler(parsed_message, db, kafka_client=self.kafka_client)
 
 
-async def start_kafka_consumer():
+async def start_kafka_consumer(kafka_client: KafkaClient):
     """
     Start consuming messages from Kafka for both user creation and email verification requests.
     """
-    router = KafkaMessageRouter()
-    await consume_messages(message_handler=router.message_router)
+    router = KafkaMessageRouter(kafka_client)
+    await kafka_client.consume_messages(message_handler=router.message_router)

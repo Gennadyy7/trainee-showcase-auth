@@ -1,14 +1,19 @@
 import asyncio
-import json
 from contextlib import asynccontextmanager
 
-from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 from fastapi import FastAPI
 from fastapi_pagination import add_pagination
 
-from app.core import kafka_state
 from app.core.config import settings
+from app.core.kafka_client import KafkaClient
 from app.core.kafka_consumer import start_kafka_consumer
+
+kafka_client = KafkaClient(
+    bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
+    consumer_topic=settings.KAFKA_CORE_TO_AUTH_TOPIC,
+    consumer_group_id=None,
+    auto_offset_reset="earliest",
+)
 
 
 @asynccontextmanager
@@ -16,31 +21,15 @@ async def lifespan(app: FastAPI):  # pylint: disable=unused-argument
     """
     Handle startup and shutdown events using FastAPI's lifespan.
     """
-    kafka_state.producer = AIOKafkaProducer(
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-        value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-    )
-    await kafka_state.producer.start()
-
-    kafka_state.consumer = AIOKafkaConsumer(
-        settings.KAFKA_CORE_TO_AUTH_TOPIC,
-        bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
-        group_id=None,
-        auto_offset_reset="earliest",
-        enable_auto_commit=True,
-        value_deserializer=lambda v: json.loads(v.decode("utf-8")),
-    )
-    await kafka_state.consumer.start()
-
-    consumer_task = asyncio.create_task(start_kafka_consumer())
+    await kafka_client.start()
+    consumer_task = asyncio.create_task(start_kafka_consumer(kafka_client))
     try:
         yield
     finally:
         consumer_task.cancel()
         await asyncio.gather(
             consumer_task,
-            kafka_state.producer.stop(),
-            kafka_state.consumer.stop(),
+            kafka_client.stop(),
             return_exceptions=True,
         )
 
