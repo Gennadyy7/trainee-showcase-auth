@@ -9,7 +9,7 @@ from app.auth.message_handlers import (
     handle_verify_email_request,
 )
 from app.auth.schemas import KafkaMessage
-from app.core.database import AsyncSessionLocal
+from app.core.database import get_db
 from app.core.kafka_client import KafkaClient
 from app.users.message_handlers import (
     handle_delete_user_request,
@@ -43,7 +43,7 @@ class KafkaMessageRouter:
         """
         Route incoming Kafka messages to the appropriate handler based on event type.
         """
-        async with AsyncSessionLocal() as db:
+        async for db in get_db():
             parsed_message = KafkaMessage.parse_raw_message(message.copy())
             handler = self._HANDLERS.get(parsed_message.event_type.upper())
             if handler:

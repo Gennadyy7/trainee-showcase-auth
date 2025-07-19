@@ -66,25 +66,17 @@ def mock_auth_services(mocker):
     return services
 
 
-class AsyncContextManagerMock:
-    """Helper class to mock async context managers."""
-
-    def __init__(self, mock_obj):
-        self.mock_obj = mock_obj
-
-    async def __aenter__(self):
-        return self.mock_obj
-
-    async def __aexit__(self, *args, **kwargs):
-        pass
-
-
 @pytest.fixture
 def mock_async_session_local(mocker, mock_db):
-    """Fixture to mock AsyncSessionLocal with context manager support."""
-    mock_session_local = MagicMock()
-    mock_session_local.return_value = AsyncContextManagerMock(mock_db)
-    mocker.patch("app.core.kafka_consumer.AsyncSessionLocal", mock_session_local)
+    """Fixture to mock get_db to yield a mocked AsyncSession."""
+
+    async def mock_get_db():
+        yield mock_db
+        await mock_db.commit()
+        await mock_db.close()
+
+    mock_session_local = mock_get_db
+    mocker.patch("app.core.kafka_consumer.get_db", mock_session_local)
     return mock_session_local
 
 

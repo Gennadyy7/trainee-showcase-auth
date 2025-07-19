@@ -31,7 +31,7 @@ async def test_user_creation_handler(
 
     send_message_mock = await run_consumer(message)
 
-    mock_db.execute.assert_awaited()
+    mock_db.commit.assert_awaited()
     assert mock_db.add.call_count >= 1
     mock_db.refresh.assert_awaited()
 

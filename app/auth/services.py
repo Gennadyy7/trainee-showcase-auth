@@ -32,9 +32,6 @@ async def register_user(
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """Register a new user, create an email confirmation token, and send a verification email."""
-    if await UserRepository.get_by_email(db, user_data.email):
-        raise HTTPException(HTTP_400_BAD_REQUEST, "Email is already registered")
-
     user = await UserRepository.create(
         db,
         email=user_data.email,

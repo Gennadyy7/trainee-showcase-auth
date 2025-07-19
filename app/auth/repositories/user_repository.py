@@ -3,6 +3,7 @@ from typing import Sequence
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio.session import AsyncSession
 
 from app.auth.models import User
@@ -32,6 +33,14 @@ class UserRepository:
         """
         user = User(email=email, username=username, password_hash=password_hash, is_active=False)
         db.add(user)
+        try:
+            await db.flush()
+        except IntegrityError as e:
+            if "uq_users_username" in str(e):
+                raise ValueError("Username already exists") from e
+            if "uq_users_email" in str(e):
+                raise ValueError("Email already exists") from e
+            raise
         await db.refresh(user)
         return user
 
