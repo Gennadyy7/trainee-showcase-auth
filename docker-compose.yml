@@ -61,6 +61,7 @@ services:
       - "4567:4566"
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
+      - "./localstack_init:/etc/localstack/init/ready.d"
 
 volumes:
   auth_postgres_data:
