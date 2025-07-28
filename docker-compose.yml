@@ -41,12 +41,12 @@ services:
         condition: service_healthy
       redis_auth:
         condition: service_started
-      localstack:
+      localstackauth:
         condition: service_started
     env_file:
       - .env
 
-  localstack:
+  localstackauth:
     image: localstack/localstack
     networks:
       - kafka-network

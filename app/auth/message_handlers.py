@@ -73,6 +73,7 @@ async def handle_user_creation_request(
         "event_type": EventType.USER_CREATED,
         "user_id": str(user.id),
         "avatar_url": user_data.avatar_url,
+        "email": user_data.email,
     }
     await kafka_client.send_message(topic=settings.KAFKA_AUTH_TO_CORE_TOPIC, message=user_event)
 

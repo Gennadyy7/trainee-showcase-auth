@@ -46,6 +46,7 @@ async def test_user_creation_handler(
             "event_type": "USER_CREATED",
             "user_id": mock.ANY,
             "avatar_url": None,
+            "email": message["email"],
         },
     )
 
